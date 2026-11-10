@@ -89,13 +89,6 @@ export function orgDashboard(root, ctx) {
   });
 }
 
-export function permissionCatalog(root) {
-  load(root, () => api('GET', '/permissions', { query: { pageSize: 100 } }), (d) => [
-    h('p', { class: 'note' }, 'Permissions are defined in code and are read-only. Tick them per designation on the Designations page.'),
-    h('div', { class: 'grid-2' }, d.items.map((g) => card(g.group, g.permissions.map((p) => h('div', { class: 'perm-row' }, h('code', {}, p.key), h('span', {}, p.label)))))),
-  ]);
-}
-
 // ---- temple profile extras ----------------------------------------------------------
 export function templeSummary(d) {
   return h('div', { class: 'hero-strip' },
@@ -107,7 +100,7 @@ export function templeGallery(d, ctx, reload) {
   return card('Gallery', d.images.length
     ? h('div', { class: 'gallery' }, d.images.map((img) => h('figure', {},
         h('img', { src: fileUrl(img.file.url), alt: img.caption || 'Temple image' }),
-        h('figcaption', {}, img.caption || '', ' ', h('button', {
+        h('figcaption', {}, img.caption || '', ' ', !ctx.can('temple.update') ? null : h('button', {
           class: 'link danger',
           onClick: async () => {
             try {
@@ -119,7 +112,7 @@ export function templeGallery(d, ctx, reload) {
             }
           },
         }, 'Remove')))))
-    : h('p', { class: 'empty' }, 'No gallery images yet. Use “Add gallery image”.'));
+    : h('p', { class: 'empty' }, 'No gallery images yet.'));
 }
 
 // ---- reports --------------------------------------------------------------------------
@@ -171,7 +164,7 @@ export function reports(root, ctx, scope) {
     form.el.classList.add('filters');
     filterBox.replaceChildren(h('div', { class: 'filter-bar' }, form.el,
       h('button', { class: 'btn small', onClick: run }, 'Run report'),
-      h('button', { class: 'btn small ghost', onClick: exportXlsx, title: 'Needs report.export' }, '⬇ Excel')));
+      scope === 'org' || ctx.can('report.export') ? h('button', { class: 'btn small ghost', onClick: exportXlsx }, '⬇ Excel') : null));
     run();
   };
   root.append(tabs, filterBox, result);
@@ -195,7 +188,7 @@ export function monthlySheet(root, ctx) {
   root.append(
     h('div', { class: 'filter-bar' }, h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Month'), month),
       h('button', { class: 'btn small', onClick: run }, 'Show'),
-      h('button', { class: 'btn small ghost', onClick: () => download(`${ctx.T}/attendance/monthly-sheet`, { month: month.value, format: 'xlsx' }, `attendance-${month.value}.xlsx`).catch(toastError) }, '⬇ Excel')),
+      !ctx.can('report.export') ? null : h('button', { class: 'btn small ghost', onClick: () => download(`${ctx.T}/attendance/monthly-sheet`, { month: month.value, format: 'xlsx' }, `attendance-${month.value}.xlsx`).catch(toastError) }, '⬇ Excel')),
     h('p', { class: 'note' }, 'P present · L late · HD half day · A absent · OL on leave · H holiday'),
     box);
   run();

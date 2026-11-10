@@ -34,39 +34,53 @@ Theme: light saffron and cream.
 
 3. Open http://localhost:5173 and click one of the demo accounts on the login screen.
 
-If the backend runs somewhere else, click the API address at the bottom of the login card (or of
-the sidebar) and enter it. It is remembered in the browser.
+If the backend runs somewhere else, click the server address at the bottom of the login card (or of
+the menu) and enter it. It is remembered in the browser.
+
+## How it works
+
+Every feature is one page, and every page works the same way:
+
+| | Button | What it sends |
+|---|---|---|
+| **View** | the table; click the first column for details | `GET` |
+| **Add** | `+ Add …` above the table | `POST` |
+| **Edit** | `Edit` on a row (only the fields you changed are sent) | `PATCH` |
+| **Delete** | `Delete`, or `Deactivate` / `Cancel` / `Close` where the backend keeps the record | `DELETE` or `PATCH` |
+
+Anything beyond these four (approve, reject, slots, pledges…) sits next to them or under **More**.
+
+**Buttons follow the user's role and permissions (RBAC).** A button is shown only if the logged-in
+user may use it, and a page appears in the menu only if the user may view it. The **Home** page
+lists every feature the user has, with chips for what they can do there: green = allowed,
+grey and struck through = the feature has it but this role does not.
+
+About Delete: the backend removes records for good only in a few places (pending expenses, temple
+admins, images, unfollowing a temple). Everywhere else it keeps the record and switches it off, so
+the button says `Deactivate` (with `Reactivate` to undo), `Cancel`, `Close` or `Archive`. Some
+features have no Add, Edit or Delete at all (audit log, stock entries, purchases); their pages show
+only what exists.
 
 ## What you can test
 
 | Log in as | You get |
 |---|---|
-| Platform owner | Organisations: create, edit, suspend, reactivate, archive |
-| Super Admin | Organisation dashboard, profile, users, designations with the tick-box permission editor, permission catalog, temples, donation categories, reports across temples, audit log, and every temple screen |
-| Temple Admin | Every screen of their temple |
-| Staff (Munim Saab, Bhandari, Koshadhyaksh, Mukhya Pujari, Pujari) | Only the screens their designation allows |
-| Devotee (Rahul) | Public website, follow temples, personal campaigns, pledges, hall requests, volunteering, notifications |
-| Nobody (link on the login screen) | The public website: temples, campaigns with donor wall and pledge form, events, halls |
-
-Temple screens: dashboard, profile and gallery, admins, enabled designations, staff, shifts,
-attendance register, monthly sheet, QR and settings, leave, stock items, categories, movements,
-vendors, purchases, assets, expenses, events and registrations, campaigns, devotee requests,
-donation categories, halls and slots, booking requests, volunteers, devotees, reports (with Excel
-download) and the audit log.
+| Platform owner | Organisations |
+| Super Admin | The whole trust: organisation pages, and every page of every temple |
+| Temple Admin | Every page of their temple |
+| Staff (Munim Saab, Bhandari, Koshadhyaksh, Mukhya Pujari, Pujari) | Only the pages and buttons their designation allows |
+| Devotee (Rahul) | Their own temples, campaigns, pledges, hall bookings, volunteering |
+| Nobody (link on the login screen) | The public website |
 
 Things that help when testing:
 
-- **API log** (bottom right): every call with its status and error code; click a row to see the
-  request and the response.
-- **Errors are shown as the backend sends them**, for example `403 PERMISSION_DENIED` or
-  `409 HALL_SLOT_TAKEN`, so you can check the rules.
-- **Show pages I cannot open**: staff can tick this in the sidebar to open screens they have no
-  permission for and see the 403.
-- **Each browser tab has its own login.** Open two tabs to be the Super Admin in one and a Pujari in
-  the other: change the Pujari's permissions in the first tab and the second tab follows on its
-  next click, without logging in again.
-- **Phone logins** show the one-time code automatically while the backend has `OTP_DEV_MODE=true`.
-- Edit forms send only the fields you changed.
+- **Each browser tab has its own login.** Be the Super Admin in one tab and a Pujari in another:
+  change the Pujari's designation permissions in the first tab (Designations → Permissions), and
+  the Pujari's pages and buttons follow on their next click, without logging in again.
+- **Errors are shown as the backend sends them**, for example `409 HALL_SLOT_TAKEN`.
+- **Server calls** (bottom of the menu): every request with its status; click one to see what was
+  sent and what came back.
+- **Phone logins** fill in the one-time code automatically while the backend has `OTP_DEV_MODE=true`.
 - A campaign share link (`/org/temples/temple/campaigns/campaign`) opens the campaign page here.
 
 ## Files
@@ -75,15 +89,26 @@ Things that help when testing:
 index.html      page shell
 styles.css      the saffron and cream theme
 serve.js        tiny static server (no dependencies)
+js/modules.js   every feature as configuration: path, rbac, columns, form, remove
+js/engine.js    the CRUD engine: turns a feature into View / Add / Edit / Delete, checks RBAC
+js/app.js       login, home, menu, temple switcher, routing
+js/pages.js     the few pages that are not tables: dashboards, reports, attendance tools, public website
+js/ui.js        elements, toasts, pop-ups, value formatting, generated forms
 js/api.js       HTTP client: token, one automatic refresh, error envelope, request log
-js/ui.js        elements, toasts, modals, value formatting, generated forms
-js/engine.js    generic list pages, form pages and row actions
-js/modules.js   every screen as configuration (fields, columns, actions)
-js/pages.js     dashboards, reports, attendance tools, public website
-js/app.js       login, navigation, temple switcher, routing
 ```
 
-To add a screen for a new backend module, add one entry to `PAGES` in `js/modules.js`.
+To add a feature, add one entry to `PAGES` in `js/modules.js`:
 
-This console is for testing and demos. It keeps the access token in the browser tab's session
-storage.
+```js
+{ id: 'vendors', title: 'Vendors', one: 'vendor', group: 'Inventory', scope: 'temple', kind: 'list',
+  about: 'Shops the temple buys from.',
+  rbac: { view: 'purchase.view', add: 'vendor.manage', edit: 'vendor.manage', remove: 'vendor.manage' },
+  path: '{T}/vendors',
+  columns: [col('name', 'Vendor'), col('phone', 'Phone')],
+  form: [req(text('name', 'Name')), text('phone', 'Phone')],
+  remove: 'flag' }
+```
+
+The backend is always the judge: hiding a button is only for clarity, and the API still checks
+every request. This console is for testing and demos; it keeps the access token in the browser
+tab's session storage.

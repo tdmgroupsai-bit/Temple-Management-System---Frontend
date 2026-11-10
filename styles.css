@@ -133,13 +133,16 @@ legend .link { font-weight: 400; font-size: 12px; }
 .logo-mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: #fff; background: linear-gradient(160deg, #f8ab1e, var(--saffron-deep)); box-shadow: 0 3px 8px rgba(221, 122, 2, 0.3); flex: none; }
 .login-brand .logo-mark { background: rgba(255, 255, 255, 0.2); box-shadow: none; }
 .sidebar nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-.nav-group { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 14px 8px 4px; }
+.nav-group { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); background: none; border: 0; border-radius: 9px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; margin-top: 4px; text-align: left; }
+.nav-group:hover, .nav-group.open { color: var(--saffron-deep); }
+.nav-group:hover { background: rgba(245, 159, 10, 0.1); }
+.nav-group-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); display: block; margin: 6px 2px; }
+.nav-link.home { font-weight: 700; color: var(--ink); }
+.nav-group + .nav-link, .nav-link + .nav-link:not(.home) { margin-left: 8px; }
 .nav-link { display: block; padding: 7px 10px; border-radius: 9px; color: var(--ink-soft); text-decoration: none; font-weight: 500; }
 .nav-link:hover { background: rgba(245, 159, 10, 0.14); color: var(--ink); }
 .nav-link.active { background: var(--surface); color: var(--saffron-deep); font-weight: 700; box-shadow: 0 1px 3px rgba(120, 72, 10, 0.12), inset 3px 0 0 var(--saffron); }
-.nav-link.locked { opacity: 0.55; }
 .temple-pick { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; padding: 4px 8px 10px; margin-top: 10px; }
-.temple-pick .nav-group { margin: 8px 2px 6px; }
 .side-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-strong); }
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 28px; background: rgba(255, 249, 238, 0.9); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
@@ -148,10 +151,12 @@ legend .link { font-weight: 400; font-size: 12px; }
 .user-chip b { display: block; line-height: 1.2; }
 .user-chip small { color: var(--muted); font-size: 11px; letter-spacing: 0.05em; }
 .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(160deg, #f8ab1e, var(--saffron-deep)); }
-.content { padding: 22px 28px 90px; display: flex; flex-direction: column; gap: 14px; }
+.content { padding: 22px 28px 60px; display: flex; flex-direction: column; gap: 14px; }
+.page-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 /* ---- list pages ---- */
-.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.toolbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.toolbar > .filters { flex: 1 1 420px; grid-template-columns: repeat(auto-fill, minmax(150px, 200px)); gap: 10px; }
 .toolbar-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .filter-bar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
 .filter-bar .filters { flex: 1; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -163,7 +168,7 @@ tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: #fff7e6; }
 /* Row actions stay visible at the right edge, and wrap instead of pushing the table wider. */
 .actions-col { position: sticky; right: 0; background: var(--surface); box-shadow: -8px 0 10px -8px rgba(120, 72, 10, 0.18); }
-td.actions-col { width: 236px; min-width: 236px; }
+td.actions-col { width: 310px; min-width: 310px; }
 td.actions-col > div { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 th.actions-col { background: var(--saffron-wash); }
 tbody tr:hover td.actions-col { background: #fff7e6; }
@@ -253,13 +258,8 @@ dl.jv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .toast.out { opacity: 0; }
 @keyframes slide-in { from { transform: translateX(20px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* ---- API log ---- */
-.log-button { position: fixed; right: 18px; bottom: 16px; z-index: 40; font: inherit; font-weight: 600; font-size: 12px; color: var(--ink-soft); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px; padding: 8px 14px; cursor: pointer; box-shadow: var(--shadow); }
-.log-button:hover { background: var(--saffron-soft); }
-.log-panel { position: fixed; right: 18px; bottom: 58px; z-index: 40; width: min(620px, calc(100vw - 36px)); max-height: 55vh; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: 0 18px 50px rgba(71, 45, 17, 0.25); overflow: hidden; }
-.log-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--saffron-wash); }
-.log-head .icon-btn { margin-left: auto; }
-.log-list { overflow-y: auto; }
+/* ---- server calls (pop-up) ---- */
+.log-list { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .log-row { display: flex; align-items: center; gap: 8px; width: 100%; font: inherit; font-size: 12px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 7px 14px; cursor: pointer; color: var(--ink); }
 .log-row:hover { background: #fff7e6; }
 .log-row .status { font-weight: 700; min-width: 30px; }
@@ -269,6 +269,28 @@ dl.jv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .log-row .method { font-weight: 700; min-width: 48px; color: var(--ink-soft); }
 .log-row .path { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; }
 .log-row .code { color: var(--bad); font-weight: 600; }
+
+/* ---- what you can do: CRUD chips, home cards, "More" menu ---- */
+.rights { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.right { font-size: 11px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+.right.on { background: var(--good-bg); color: var(--good); border-color: #cbe8d3; }
+.right.off { background: transparent; color: #c2b59f; border-color: var(--line); text-decoration: line-through; }
+.page-intro { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; color: var(--ink-soft); }
+.you-can { display: inline-flex; align-items: center; gap: 8px; }
+.legend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hero-strip h2 { margin-bottom: 2px; }
+.features { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.feature { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; transition: transform 0.12s ease, border-color 0.12s ease; }
+.feature:hover { transform: translateY(-2px); border-color: var(--saffron); }
+.feature b { font-family: var(--display); font-weight: 400; font-size: 17px; }
+.feature .muted { flex: 1; }
+.menu-wrap { position: relative; display: inline-block; }
+/* The row whose menu is open goes above the other rows' sticky action cells. */
+td.actions-col:has(.menu:not(.hidden)) { z-index: 4; }
+.menu { position: fixed; z-index: 60; min-width: 190px; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 14px 34px rgba(71, 45, 17, 0.22); padding: 5px; }
+.menu-item { font: inherit; font-size: 13px; text-align: left; background: none; border: 0; border-radius: 8px; padding: 7px 10px; cursor: pointer; color: var(--ink); white-space: nowrap; }
+.menu-item:hover { background: var(--saffron-wash); }
+.menu-item.danger { color: var(--bad); }
 
 /* ---- small screens ---- */
 @media (max-width: 860px) {

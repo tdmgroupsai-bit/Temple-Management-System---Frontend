@@ -1,4 +1,9 @@
-// Generic screens driven by configuration: list pages, form pages, row actions.
+// The CRUD engine. Every list page works the same way:
+//   View    the table (and a details pop-up)
+//   Add     "+ Add …" opens the form            → POST   path
+//   Edit    the same form, filled in            → PATCH  path/:id   (only changed fields are sent)
+//   Delete  Delete / Deactivate / Cancel …      → as the feature's `remove` says
+// Each button appears only if the user's role and permissions allow it (see `allowed`).
 import { api } from './api.js';
 import { buildForm, confirmDialog, get, h, jsonView, modal, personName, renderValue, toast, toastError } from './ui.js';
 
@@ -12,21 +17,13 @@ export const sources = {
     label: (r) => `${personName(r.user)}${r.designation ? ' · ' + r.designation.name : ''}`,
   },
   invCategories: { path: (c) => `${c.T}/inventory/categories?pageSize=100`, label: (r) => r.name },
-  items: {
-    path: (c) => `${c.T}/inventory/items?pageSize=100`,
-    label: (r) => `${r.name} (${r.currentQuantity} ${r.unit})`,
-  },
+  items: { path: (c) => `${c.T}/inventory/items?pageSize=100`, label: (r) => `${r.name} (${r.currentQuantity} ${r.unit})` },
   vendors: { path: (c) => `${c.T}/vendors?pageSize=100`, label: (r) => r.name },
   expenseCategories: { path: (c) => `${c.T}/expense-categories?pageSize=100`, label: (r) => r.name },
-  donationCategories: {
-    path: (c) => `${c.T}/donation-categories?pageSize=100`,
-    label: (r) => `${r.name}${r.templeId ? '' : ' (organisation)'}`,
-  },
+  donationCategories: { path: (c) => `${c.T}/donation-categories?pageSize=100`, label: (r) => `${r.name}${r.templeId ? '' : ' (whole trust)'}` },
   halls: { path: (c) => `${c.T}/halls?pageSize=100`, label: (r) => r.name },
-  slots: {
-    path: (c, hallId) => `${c.T}/halls/${hallId}/slots?pageSize=100`,
-    label: (r) => `${r.name} (${r.startTime}–${r.endTime})`,
-  },
+  slots: { path: (c, hallId) => `${c.T}/halls/${hallId}/slots?pageSize=100`, label: (r) => `${r.name} (${r.startTime}–${r.endTime})` },
+  publicTemples: { path: (c) => `/public/${c.orgSlug}/temples?pageSize=100`, label: (r) => [r.name, r.city].filter(Boolean).join(', ') },
 };
 
 export async function loadOptions(ctx, sourceName, dep) {
@@ -41,18 +38,44 @@ export function resolve(path, ctx, row) {
   return value.replaceAll('{T}', ctx.T);
 }
 
+/**
+ * RBAC check for one button. `perm` is a permission key ("staff.manage"), a role ("SUPER_ADMIN"),
+ * or a list where any one is enough. No `perm` means the page's own access rule is enough.
+ */
+export function allowed(perm, ctx) {
+  if (perm === undefined || perm === null) return true;
+  return [perm].flat().some((key) => (/^[A-Z_]+$/.test(key) ? ctx.role === key : ctx.can(key)));
+}
+
+/**
+ * What the user may do on a page: { view, add, edit, remove, removeLabel }.
+ * true = allowed, false = the feature has it but this user may not, null = the feature has no such operation.
+ */
+export function rightsOf(page, ctx) {
+  const rbac = page.rbac || {};
+  if (page.kind === 'form') return { view: true, add: null, edit: allowed(rbac.edit, ctx), remove: null };
+  if (page.kind !== 'list') return { view: true, add: null, edit: null, remove: null };
+  const has = {
+    add: !!(page.form || page.create),
+    edit: !!(page.edit || page.editForm || (page.form && page.editable !== false)),
+    remove: !!page.remove,
+  };
+  return {
+    view: true,
+    add: has.add ? allowed(rbac.add, ctx) : null,
+    edit: has.edit ? allowed(rbac.edit, ctx) : null,
+    remove: has.remove ? allowed(rbac.remove, ctx) : null,
+    removeLabel: typeof page.remove === 'string' ? (page.remove === 'delete' ? 'Delete' : 'Deactivate') : page.remove?.label,
+  };
+}
+
 export function errorBox(error) {
-  return h(
-    'div',
-    { class: 'error-box' },
-    h('b', {}, `${error.status || ''} ${error.code || 'Error'}`.trim()),
-    h('span', {}, error.message || String(error)),
-  );
+  return h('div', { class: 'error-box' }, h('b', {}, `${error.status || ''} ${error.code || 'Error'}`.trim()), h('span', {}, error.message || String(error)));
 }
 
 export const spinner = () => h('div', { class: 'spinner' }, 'Loading…');
 
-/** A form in a modal. `onSubmit(values)` may throw; the modal then stays open. */
+/** A form in a pop-up. `onSubmit(values)` may throw; the pop-up then stays open. */
 export function openForm({ title, fields, initial = {}, ctx, onlyChanged = false, submitLabel = 'Save', onSubmit, intro }) {
   const form = buildForm(fields, initial, ctx);
   const m = modal({ title, body: [intro ? h('p', { class: 'muted' }, intro) : null, form.el], wide: fields.length > 6 });
@@ -84,9 +107,9 @@ export function showResult(title, data) {
 }
 
 /**
- * Runs one configured action:
+ * Runs one action:
  *   { label, method, path, fields?, body?, queryFields?, confirm?, prefill?, onlyChanged?, showResult? }
- *   { label, list: (row, ctx) => listConfig }     opens a nested list in a modal
+ *   { label, list: (row, ctx) => listConfig }     opens a nested list in a pop-up
  *   { label, run: (row, ctx, reload) => … }       custom code
  */
 export async function runAction(action, row, ctx, reload) {
@@ -140,74 +163,151 @@ export function openListModal(title, config, ctx, parentReload) {
   renderList(m.body, config, ctx);
 }
 
+// ---- turning a feature's CRUD description into actions ----------------------------------------
+const itemPathOf = (config) => config.itemPath || ((row) => `${typeof config.path === 'function' ? config.path() : config.path}/${row.id}`);
+const editFields = (fields) => fields.filter((f) => f.on !== 'create').map((f) => ({ ...f, required: false, value: undefined }));
+
+function addAction(config) {
+  if (config.create) return { method: 'POST', submitLabel: 'Add', success: 'Added', label: `Add ${config.one || ''}`.trim(), ...config.create };
+  if (!config.form) return null;
+  return {
+    label: `Add ${config.one || ''}`.trim(),
+    method: 'POST',
+    path: config.addPath || config.path,
+    fields: config.form.filter((f) => f.on !== 'edit'),
+    submitLabel: 'Add',
+    success: 'Added',
+  };
+}
+
+function editAction(config) {
+  const base = { label: 'Edit', submitLabel: 'Save changes', success: 'Saved', when: config.editWhen, title: () => `Edit ${config.one || ''}`.trim() };
+  if (config.edit) {
+    return { ...base, method: 'PATCH', prefill: true, onlyChanged: !config.edit.sendAll, ...config.edit, when: config.edit.when || config.editWhen };
+  }
+  const fields = config.editForm || (config.editable !== false ? config.form : null);
+  if (!fields) return null;
+  return { ...base, method: 'PATCH', path: itemPathOf(config), fields: editFields(fields), prefill: true, onlyChanged: true };
+}
+
+/** The "D" of CRUD: one or two actions (remove + restore), depending on how the feature deletes. */
+function removeActions(config) {
+  const item = itemPathOf(config);
+  const also = (when) => (row, ctx) => (!config.removeWhen || config.removeWhen(row, ctx)) && (!when || when(row, ctx));
+  const sub = (suffix) => (row, ctx) => `${resolveRaw(item, row, ctx)}/${suffix}`;
+  switch (config.remove) {
+    case undefined:
+    case null:
+      return [];
+    case 'delete':
+      return [{ label: 'Delete', tone: 'danger', method: 'DELETE', path: item, when: also(), confirm: `Delete this ${config.one || 'record'}? This cannot be undone.` }];
+    case 'flag':
+      return [
+        { label: 'Deactivate', tone: 'danger', method: 'PATCH', path: item, body: { isActive: false }, when: also((r) => r.isActive !== false), confirm: `Deactivate this ${config.one || 'record'}? It is kept, and can be reactivated.` },
+        { label: 'Reactivate', tone: 'ok', restore: true, method: 'PATCH', path: item, body: { isActive: true }, when: also((r) => r.isActive === false), confirm: false },
+      ];
+    case 'endpoint':
+      return [
+        { label: 'Deactivate', tone: 'danger', method: 'PATCH', path: sub('deactivate'), when: also((r) => r.isActive !== false), confirm: `Deactivate this ${config.one || 'record'}? It is kept, and can be reactivated.` },
+        { label: 'Reactivate', tone: 'ok', restore: true, method: 'PATCH', path: sub('reactivate'), when: also((r) => r.isActive === false), confirm: false },
+      ];
+    default: {
+      const list = [{ tone: 'danger', ...config.remove, when: also(config.remove.when) }];
+      if (config.restore) list.push({ tone: 'ok', restore: true, confirm: false, ...config.restore, when: also(config.restore.when) });
+      return list;
+    }
+  }
+}
+const resolveRaw = (path, row, ctx) => (typeof path === 'function' ? path(row, ctx) : path);
+
 async function openDetail(config, row, ctx) {
   try {
-    const data = config.detail ? await api('GET', resolve(config.detail, ctx, row)) : row;
-    showResult(config.detailTitle?.(row) || 'Details', data);
+    const path = config.detail === true ? itemPathOf(config) : config.detail;
+    const data = path ? await api('GET', resolve(path, ctx, row)) : row;
+    showResult(`${config.one ? config.one.charAt(0).toUpperCase() + config.one.slice(1) : 'Record'} details`, data);
   } catch (error) {
     toastError(error);
   }
 }
 
+/** A small "More ▾" menu for actions beyond Edit / Delete. */
+function moreMenu(actions, run) {
+  const list = h('div', { class: 'menu hidden' }, actions.map((a) => h('button', { class: `menu-item ${a.tone === 'danger' ? 'danger' : ''}`, onClick: () => (list.classList.add('hidden'), run(a)) }, a.label)));
+  const close = (e) => {
+    if (!wrap.contains(e.target)) list.classList.add('hidden');
+  };
+  const wrap = h('span', { class: 'menu-wrap' }, h('button', {
+    class: 'btn tiny ghost',
+    onClick: (e) => {
+      list.classList.toggle('hidden');
+      // Fixed position, so the table's scroll box cannot cut the menu off.
+      const box = e.currentTarget.getBoundingClientRect();
+      const below = box.bottom + list.offsetHeight + 8 < window.innerHeight;
+      list.style.top = `${below ? box.bottom + 4 : box.top - list.offsetHeight - 4}px`;
+      list.style.right = `${window.innerWidth - box.right}px`;
+      document.addEventListener('click', close, { once: true, capture: true });
+      window.addEventListener('scroll', () => list.classList.add('hidden'), { once: true, capture: true });
+    },
+  }, 'More ▾'), list);
+  return wrap;
+}
+
 /**
- * List page:
- *   { path, query?, filters?, columns, create?, edit?, detail?, actions?, pageActions?, rows?, paged? }
- * Returns the reload function.
+ * List page (see modules.js for the shape). Returns the reload function.
  */
 export function renderList(root, config, ctx) {
   const state = { page: 1, pageSize: config.pageSize || 25, filters: {} };
   const tableBox = h('div');
   const pager = h('div', { class: 'pager' });
+  const rbac = config.rbac || {};
 
   const reload = async () => {
     tableBox.replaceChildren(spinner());
     try {
       const paging = config.paged === false ? {} : { page: state.page, pageSize: state.pageSize };
       const data = await api('GET', resolve(config.path, ctx), { query: { ...config.query, ...state.filters, ...paging } });
-      const rows = config.rows ? config.rows(data) : data.items;
-      tableBox.replaceChildren(table(rows));
+      tableBox.replaceChildren(table(config.rows ? config.rows(data) : data.items));
       renderPager(data);
     } catch (error) {
       tableBox.replaceChildren(errorBox(error));
       pager.replaceChildren();
     }
   };
-
-  // After an action: optional page hook (e.g. refresh the temple switcher), then reload the list.
+  // After a change: optional page hook (e.g. refresh the temple switcher), then reload the list.
   const changed = async () => {
     await config.afterChange?.(ctx);
     await reload();
   };
 
-  const rowActions = (row) => {
-    const list = [];
-    if (config.edit && (!config.edit.when || config.edit.when(row, ctx))) {
-      list.push({
-        label: 'Edit',
-        method: config.edit.method || 'PATCH',
-        path: config.edit.path,
-        fields: config.edit.fields,
-        prefill: config.edit.load ? (r, c) => api('GET', resolve(config.edit.load, c, r)) : true,
-        onlyChanged: true,
-        submitLabel: 'Save changes',
-        success: 'Saved',
-      });
-    }
-    for (const action of config.actions || []) {
-      if (!action.when || action.when(row, ctx)) list.push(action);
-    }
-    return list;
+  // What this user may do here.
+  const add = allowed(rbac.add, ctx) ? addAction(config) : null;
+  const edit = allowed(rbac.edit, ctx) ? editAction(config) : null;
+  const removes = allowed(rbac.remove, ctx) ? removeActions(config) : [];
+  const extras = (config.actions || []).filter((a) => allowed(a.perm, ctx));
+  const usable = (action, row) => !action.when || action.when(row, ctx);
+
+  const rowButtons = (row) => {
+    const button = (a) => h('button', { class: `btn tiny ${a.tone || 'ghost'}`, onClick: () => runAction(a, row, ctx, changed) }, a.label);
+    const out = [];
+    if (edit && usable(edit, row)) out.push(button(edit));
+    const live = extras.filter((a) => usable(a, row));
+    out.push(...live.filter((a) => a.primary).map(button));
+    const more = live.filter((a) => !a.primary);
+    if (more.length) out.push(moreMenu(more, (a) => runAction(a, row, ctx, changed)));
+    out.push(...removes.filter((a) => usable(a, row)).map(button));
+    return out;
   };
 
   const table = (rows) => {
     if (!rows.length) return h('p', { class: 'empty' }, config.empty || 'Nothing here yet.');
+    const hasActions = !!(edit || removes.length || extras.length);
     return h(
       'div',
       { class: 'table-wrap' },
       h(
         'table',
         {},
-        h('thead', {}, h('tr', {}, config.columns.map((c) => h('th', {}, c.label)), h('th', { class: 'actions-col' }, ''))),
+        h('thead', {}, h('tr', {}, config.columns.map((c) => h('th', {}, c.label)), hasActions ? h('th', { class: 'actions-col' }, 'Actions') : null)),
         h(
           'tbody',
           {},
@@ -222,17 +322,7 @@ export function renderList(root, config, ctx) {
                   : content;
                 return h('td', {}, cell);
               }),
-              h(
-                'td',
-                { class: 'actions-col' },
-                h(
-                  'div',
-                  {},
-                  rowActions(row).map((action) =>
-                    h('button', { class: `btn tiny ${action.tone || 'ghost'}`, onClick: () => runAction(action, row, ctx, changed) }, action.label),
-                  ),
-                ),
-              ),
+              hasActions ? h('td', { class: 'actions-col' }, h('div', {}, rowButtons(row))) : null,
             ),
           ),
         ),
@@ -250,29 +340,15 @@ export function renderList(root, config, ctx) {
     );
   };
 
-  // Toolbar: create + page actions
+  // Toolbar: filters on the left, Add on the right.
   const buttons = [];
-  if (config.create) {
-    buttons.push(
-      h('button', {
-        class: 'btn',
-        onClick: () =>
-          runAction(
-            { method: 'POST', label: 'Add', submitLabel: 'Create', success: 'Created', ...config.create },
-            null,
-            ctx,
-            changed,
-          ),
-      }, `+ ${config.create.label || 'Add'}`),
-    );
-  }
   for (const action of config.pageActions || []) {
-    if (action.when && !action.when(ctx)) continue;
-    buttons.push(h('button', { class: `btn ${action.tone || 'ghost'}`, onClick: () => runAction(action, null, ctx, changed) }, action.label));
+    if (!allowed(action.perm, ctx)) continue;
+    buttons.push(h('button', { class: `btn ${action.tone ?? 'ghost'}`, onClick: () => runAction(action, null, ctx, changed) }, action.label));
   }
-  buttons.push(h('button', { class: 'btn ghost', title: 'Reload', onClick: () => reload() }, '⟳ Refresh'));
+  if (add) buttons.push(h('button', { class: 'btn', onClick: () => runAction(add, null, ctx, changed) }, `+ ${add.label}`));
 
-  let filterBar = null;
+  let filterForm = null;
   if (config.filters?.length) {
     const form = buildForm(config.filters, {}, ctx);
     form.el.classList.add('filters');
@@ -282,28 +358,23 @@ export function renderList(root, config, ctx) {
       reload();
     };
     form.el.addEventListener('keydown', (e) => e.key === 'Enter' && apply());
-    filterBar = h(
-      'div',
-      { class: 'filter-bar' },
-      form.el,
-      h('button', { class: 'btn small', onClick: apply }, 'Apply filters'),
-    );
+    form.el.addEventListener('change', apply);
+    filterForm = form.el;
   }
-
-  root.append(h('div', { class: 'toolbar' }, config.note ? h('p', { class: 'note' }, config.note) : h('span'), h('div', { class: 'toolbar-buttons' }, buttons)));
-  if (filterBar) root.append(filterBar);
+  root.append(h('div', { class: 'toolbar' }, filterForm || h('span'), h('div', { class: 'toolbar-buttons' }, buttons)));
   root.append(tableBox, pager);
   reload();
   return reload;
 }
 
 /**
- * Form page: { load, mapLoad?, save: { method, path }, fields, actions?, extra? }.
- * Loads one object, shows it in a form, saves only the fields that were changed.
+ * Form page: { load, mapLoad?, save: { method, path }, fields, rbac?, actions?, extra? }.
+ * Loads one record, shows it in a form, saves only the fields that were changed.
  */
 export function renderFormPage(root, config, ctx) {
   const box = h('div');
   root.append(box);
+  const canEdit = allowed(config.rbac?.edit, ctx);
   const reload = async () => {
     box.replaceChildren(spinner());
     let data;
@@ -313,6 +384,7 @@ export function renderFormPage(root, config, ctx) {
       return box.replaceChildren(errorBox(error));
     }
     const form = buildForm(config.fields, config.mapLoad ? config.mapLoad(data) : data, ctx);
+    if (!canEdit) form.el.querySelectorAll('input, select, textarea').forEach((el) => (el.disabled = true));
     const save = h('button', {
       class: 'btn',
       onClick: async () => {
@@ -332,12 +404,12 @@ export function renderFormPage(root, config, ctx) {
       },
     }, 'Save changes');
     const actions = (config.actions || [])
-      .filter((a) => !a.when || a.when(data, ctx))
+      .filter((a) => allowed(a.perm, ctx) && (!a.when || a.when(data, ctx)))
       .map((a) => h('button', { class: `btn ${a.tone || 'ghost'}`, onClick: () => runAction(a, data, ctx, reload) }, a.label));
     box.replaceChildren(
       ...[
         config.summary ? config.summary(data, ctx) : null,
-        h('div', { class: 'card' }, form.el, h('div', { class: 'form-actions' }, save, actions)),
+        h('div', { class: 'card' }, form.el, canEdit || actions.length ? h('div', { class: 'form-actions' }, canEdit ? save : null, actions) : h('p', { class: 'muted small' }, 'You can view this, but not change it.')),
         config.extra ? config.extra(data, ctx, reload) : null,
       ].filter(Boolean),
     );
