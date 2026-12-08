@@ -1,10 +1,44 @@
 {
-  "name": "jain-temple-console",
-  "version": "1.0.0",
+  "name": "temple-management-frontend",
+  "version": "2.0.0",
   "private": true,
-  "description": "Test console (web UI) for the Jain Temple Management Platform backend",
+  "type": "module",
+  "description": "Web app for the Jain Temple Management Platform (React, Vite, Tailwind)",
   "scripts": {
-    "start": "node serve.js",
-    "dev": "node serve.js"
+    "dev": "vite",
+    "start": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test:api": "node tests/api-cors.mjs",
+    "test:ui": "node tests/ui-smoke.mjs",
+    "test:coverage": "node tests/api-coverage.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@tanstack/react-query": "^5.107.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "lucide-react": "^1.72.0",
+    "motion": "^14.13.0",
+    "radix-ui": "^1.8.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "playwright-core": "^1.65.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
   }
 }

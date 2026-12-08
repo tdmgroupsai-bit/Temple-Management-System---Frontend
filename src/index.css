@@ -1,0 +1,224 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---- design tokens ---------------------------------------------------------------------
+   Warm ivory paper, ink text, one saffron accent. The sidebar stays dark in both themes. */
+:root {
+  --bg: #faf6ef;
+  --surface: #ffffff;
+  --surface-2: #f6f0e6;
+  --surface-3: #ece3d4;
+  --line: #e9e0d1;
+  --line-strong: #d8cbb7;
+  --fg: #1f1a16;
+  --fg-muted: #6a6056;
+  --fg-faint: #9b9084;
+
+  --primary: #c2500a;
+  --primary-hover: #a4430a;
+  --primary-soft: #fcefdf;
+  --primary-fg: #ffffff;
+  --accent: #8a1c2b;
+  --gold: #b68a2e;
+
+  --success: #2c7a4b;
+  --success-soft: #e4f3e9;
+  --warning: #a16207;
+  --warning-soft: #fcf0d4;
+  --danger: #b4281f;
+  --danger-soft: #fbe8e6;
+  --info: #2a69ac;
+  --info-soft: #e4eef9;
+
+  --side: #1d1612;
+  --side-2: #2b211a;
+  --side-fg: #f1e8db;
+  --side-muted: #a5998c;
+
+  /* Chart series, in this fixed order (validated for colour-blind separation on --surface). */
+  --viz-1: #008300;
+  --viz-2: #eda100;
+  --viz-3: #2a78d6;
+  --viz-4: #e34948;
+  --viz-5: #6250d6;
+  --viz-rest: #cfc6b8;
+
+  --shadow-card: 0 1px 2px rgb(31 26 22 / 0.04), 0 10px 30px -18px rgb(31 26 22 / 0.18);
+  --shadow-pop: 0 4px 10px rgb(31 26 22 / 0.06), 0 24px 60px -20px rgb(31 26 22 / 0.35);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #14100d;
+  --surface: #1c1713;
+  --surface-2: #251e19;
+  --surface-3: #31271f;
+  --line: #33291f;
+  --line-strong: #4a3c2e;
+  --fg: #f4ece0;
+  --fg-muted: #b3a797;
+  --fg-faint: #7f7466;
+
+  --primary: #ee7b22;
+  --primary-hover: #f79245;
+  --primary-soft: #382313;
+  --primary-fg: #1b0f06;
+  --accent: #e68a97;
+  --gold: #d9ae55;
+
+  --success: #7fd3a0;
+  --success-soft: #16301f;
+  --warning: #f0c060;
+  --warning-soft: #33270f;
+  --danger: #f2948c;
+  --danger-soft: #3a1815;
+  --info: #8dbff0;
+  --info-soft: #14283c;
+
+  --side: #100c0a;
+  --side-2: #1f1813;
+  --side-fg: #f1e8db;
+  --side-muted: #9c9083;
+
+  --viz-1: #008300;
+  --viz-2: #c98500;
+  --viz-3: #3987e5;
+  --viz-4: #e66767;
+  --viz-5: #9085e9;
+  --viz-rest: #4a4036;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -18px rgb(0 0 0 / 0.7);
+  --shadow-pop: 0 4px 10px rgb(0 0 0 / 0.35), 0 24px 60px -20px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-faint: var(--fg-faint);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-gold: var(--gold);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-side: var(--side);
+  --color-side-2: var(--side-2);
+  --color-side-fg: var(--side-fg);
+  --color-side-muted: var(--side-muted);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+
+  --animate-fade-in: fade-in 0.18s ease-out;
+  --animate-pop-in: pop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-sheet-in: sheet-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes sheet-in {
+    from { transform: translateX(100%); }
+    to { transform: none; }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-bg text-fg font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    min-height: 100dvh;
+  }
+  h1, h2, h3 {
+    @apply font-display tracking-tight;
+    font-variation-settings: 'opsz' 72;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 28%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--primary) 70%, transparent);
+    outline-offset: 2px;
+  }
+  button, [role='button'], a, select, summary, label[for] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+}
+
+@layer components {
+  /* One look for every text box, select and textarea. */
+  .control {
+    @apply w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg outline-none transition-[border-color,box-shadow];
+    @apply placeholder:text-fg-faint hover:border-line-strong focus:border-primary focus:ring-4 focus:ring-primary/15;
+    @apply disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-muted;
+    min-height: 2.5rem;
+  }
+  select.control {
+    @apply appearance-none pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239b9084' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+  }
+  textarea.control {
+    @apply py-2.5 leading-relaxed;
+  }
+  .control[aria-invalid='true'] {
+    @apply border-danger focus:ring-danger/15;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-surface shadow-card;
+  }
+  .skeleton {
+    @apply animate-shimmer rounded-md;
+    background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%);
+    background-size: 400% 100%;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
