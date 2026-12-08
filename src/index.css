@@ -201,7 +201,7 @@
     @apply py-2.5 leading-relaxed;
   }
   .control[aria-invalid='true'] {
-    @apply border-danger focus:ring-danger/15;
+    @apply border-danger bg-danger-soft/50 ring-4 ring-danger/10 hover:border-danger focus:border-danger focus:ring-danger/20;
   }
   .card {
     @apply rounded-2xl border border-line bg-surface shadow-card;

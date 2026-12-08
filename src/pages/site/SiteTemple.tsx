@@ -1,15 +1,14 @@
 // Public pages of one temple: its profile (with campaigns, events and halls), a campaign, an event.
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft, CalendarDays, Clock, DoorOpen, ExternalLink, HandHeart, Heart, Mail, MapPin, Megaphone, MessageCircle, PartyPopper, Phone, Send, Users,
+  ArrowLeft, CalendarDays, Clock, DoorOpen, ExternalLink, HandHeart, Heart, IndianRupee, Mail, MapPin, Megaphone, MessageCircle, PartyPopper, Phone, Send, Sparkles, Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { Mandala } from '@/components/Brand';
-import { Chip, StatusBadge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Card, CopyButton, EmptyState, ErrorState, Loading, Progress, Segmented } from '@/components/ui/Bits';
+import { CopyButton, EmptyState, ErrorState, Loading } from '@/components/ui/Bits';
 import { OCCASIONS } from '@/config/pages';
 import { openForm } from '@/engine/actions';
 import { useCtx } from '@/engine/ctx';
@@ -17,6 +16,7 @@ import { FormError, FormFields, useForm } from '@/engine/form';
 import { toastError } from '@/engine/overlays';
 import type { Field } from '@/engine/types';
 import { api, fileUrl } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { dateTime, humanize, money, personName } from '@/lib/format';
 import { refreshAll } from '@/lib/query';
 import { safeUrl, seg } from '@/lib/safe';
@@ -24,21 +24,118 @@ import { rememberOrgSlug } from '@/lib/session';
 import { openAvailability } from '../Availability';
 import { Gallery } from '../shared';
 import { CampaignCard, CardGridSkeleton, EventCard, Section, useSiteBase, useVisitor } from './Site';
+import { Container, CountUp, EASE, Eyebrow, GoldProgress, HeroBackdrop, Ornament, Reveal, SiteButton, siteButton, Stagger, StaggerItem, TempleSilhouette } from './ui';
 
 const Back = ({ to, children }: { to: string; children: string }) => (
-  <Link to={to} className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-fg-muted hover:text-primary">
-    <ArrowLeft className="size-4" /> {children}
+  <Link to={to} className="group inline-flex items-center gap-2 text-sm font-medium text-white/75 transition hover:text-amber-200">
+    <span className="grid size-8 place-items-center rounded-full border border-white/20 bg-white/5 backdrop-blur transition group-hover:-translate-x-0.5 group-hover:border-amber-200/60">
+      <ArrowLeft className="size-4" />
+    </span>
+    {children}
   </Link>
 );
 
-const SignInHint = ({ text }: { text: string }) => (
-  <p className="rounded-xl border border-line bg-surface-2/60 px-4 py-3 text-sm text-fg-muted">
-    <Link to="/login" state={{ from: window.location.pathname }} className="font-medium text-primary hover:underline">
+const SignInHint = ({ text, onDark }: { text: string; onDark?: boolean }) => (
+  <p className={cn('rounded-2xl border px-5 py-3.5 text-sm', onDark ? 'border-white/15 bg-white/5 text-white/70 backdrop-blur-md' : 'border-gold/25 bg-gold/5 text-fg-muted')}>
+    <Sparkles className={cn('mr-2 inline size-4 align-[-3px]', onDark ? 'text-amber-200' : 'text-gold')} />
+    <Link to="/login" state={{ from: window.location.pathname }} className={cn('font-semibold underline-offset-4 hover:underline', onDark ? 'text-amber-200' : 'text-primary')}>
       Sign in
     </Link>{' '}
     {text}
   </p>
 );
+
+/** The dark top of every inner page: cover photo (with slow parallax) or the ornamental backdrop. */
+function PageHero({ cover, children, className, tall }: { cover?: string | null; children: ReactNode; className?: string; tall?: boolean }) {
+  const reduce = useReducedMotion();
+  const ref = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
+  const y = useTransform(scrollYProgress, [0, 1], ['0%', reduce ? '0%' : '18%']);
+  const scale = useTransform(scrollYProgress, [0, 1], [1.08, reduce ? 1.08 : 1.18]);
+  const url = fileUrl(cover);
+  return (
+    <section ref={ref} className={cn('relative isolate flex overflow-hidden text-white', tall ? 'min-h-[80svh] items-end' : 'min-h-[52svh] items-end', className)}>
+      {url ? (
+        <>
+          <motion.img src={url} alt="" style={{ y, scale }} className="absolute inset-0 -z-10 size-full object-cover" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2 }} />
+          <div className="absolute inset-0 -z-10 bg-linear-to-t from-[#140906] via-[#140906]/55 to-[#140906]/25" />
+          <div className="absolute inset-0 -z-10 bg-[radial-gradient(80%_60%_at_20%_100%,rgba(124,45,18,0.55),transparent)]" />
+        </>
+      ) : (
+        <div className="absolute inset-0 -z-10">
+          <HeroBackdrop />
+        </div>
+      )}
+      <div className="relative w-full">{children}</div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-b from-transparent to-bg/0" />
+    </section>
+  );
+}
+
+/** Words of a title rising in one after another. */
+function TitleReveal({ text, className }: { text: string; className?: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <h1 className={className}>
+      {text.split(' ').map((w, i) => (
+        <motion.span
+          key={i}
+          className="inline-block pr-[0.25em]"
+          initial={reduce ? false : { opacity: 0, y: 36, filter: 'blur(8px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          transition={{ duration: 1, delay: 0.1 + i * 0.07, ease: EASE }}
+        >
+          {w}
+        </motion.span>
+      ))}
+    </h1>
+  );
+}
+
+function FadeUp({ delay = 0, children, className }: { delay?: number; children: ReactNode; className?: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div className={className} initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay, ease: EASE }}>
+      {children}
+    </motion.div>
+  );
+}
+
+/** A premium card surface with a gold hairline on top. */
+function Panel({ title, eyebrow, children, className }: { title?: string; eyebrow?: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={cn('relative overflow-hidden rounded-[1.75rem] border border-line bg-surface p-6 shadow-card sm:p-8', className)}>
+      <span className="absolute inset-x-8 top-0 h-px bg-linear-to-r from-transparent via-gold/60 to-transparent" aria-hidden />
+      {(title || eyebrow) && (
+        <header className="mb-5">
+          {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+          {title && <h3 className="mt-1.5 text-2xl font-semibold text-fg">{title}</h3>}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+function PageLoading() {
+  return (
+    <div>
+      <div className="relative min-h-[52svh] overflow-hidden"><HeroBackdrop /></div>
+      <Loading />
+    </div>
+  );
+}
+
+function PageError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div>
+      <div className="relative h-56 overflow-hidden"><HeroBackdrop /></div>
+      <Container className="-mt-16 relative">
+        <div className="card"><ErrorState error={error} onRetry={onRetry} /></div>
+      </Container>
+    </div>
+  );
+}
 
 /** A campaign share link (/org/temples/temple/campaigns/campaign) opens the campaign page. */
 export function ShareRedirect() {
@@ -49,17 +146,58 @@ export function ShareRedirect() {
 
 // ---- temple ------------------------------------------------------------------------------------
 type Tab = 'overview' | 'campaigns' | 'events' | 'halls';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'campaigns', label: 'Campaigns' },
+  { value: 'events', label: 'Events' },
+  { value: 'halls', label: 'Halls' },
+];
+
+function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+  return (
+    <div className="sticky top-[72px] z-30 border-b border-line bg-bg/85 backdrop-blur-xl">
+      <Container>
+        <div className="-mb-px flex gap-1 overflow-x-auto sm:gap-4" role="tablist" aria-label="Temple sections">
+          {TABS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.value}
+              onClick={() => onChange(t.value)}
+              className={cn('relative px-3 py-4 text-sm font-semibold tracking-wide whitespace-nowrap transition sm:px-4 sm:text-[15px]', tab === t.value ? 'text-fg' : 'text-fg-muted hover:text-fg')}
+            >
+              {t.label}
+              {tab === t.value && (
+                <motion.span layoutId="temple-tab" className="absolute inset-x-2 -bottom-px h-[3px] rounded-full bg-linear-to-r from-amber-400 via-amber-500 to-primary" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
+              )}
+            </button>
+          ))}
+        </div>
+      </Container>
+    </div>
+  );
+}
 
 export function SiteTemple() {
   const { templeSlug = '' } = useParams();
   const base = `${useSiteBase()}/temples/${seg(templeSlug)}`;
   const visitor = useVisitor();
-  const [tab, setTab] = useState<Tab>('overview');
+  const reduce = useReducedMotion();
+  const [tab, setTabState] = useState<Tab>('overview');
   const [busy, setBusy] = useState<string | null>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const { data: t, isLoading, error, refetch } = useQuery({ queryKey: ['site-temple', base], queryFn: () => api('GET', base) });
 
-  if (isLoading) return <Loading />;
-  if (error) return <div className="card"><ErrorState error={error} onRetry={() => refetch()} /></div>;
+  if (isLoading) return <PageLoading />;
+  if (error) return <PageError error={error} onRetry={() => refetch()} />;
+
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    // Bring the tab bar to the top when the visitor has scrolled past it.
+    const el = tabsRef.current;
+    if (el && el.getBoundingClientRect().top < 0) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 72, behavior: reduce ? 'auto' : 'smooth' });
+  };
 
   const act = (name: string, fn: () => Promise<unknown>, done: string) => async () => {
     setBusy(name);
@@ -96,120 +234,210 @@ export function SiteTemple() {
     });
 
   const place = [t.addressLine, t.city, t.state, t.pincode].filter(Boolean).join(', ');
-  const cover = fileUrl(t.coverImageUrl);
+  const timings: any[] = t.darshanTimings || [];
 
   return (
     <div>
-      <Back to="/site">All temples</Back>
-
-      <section className="relative overflow-hidden rounded-3xl shadow-pop">
-        <div className="absolute inset-0 bg-linear-to-br from-[#2b1a12] via-[#5a2410] to-[#8a1c2b]" />
-        {cover ? <img src={cover} alt="" className="absolute inset-0 size-full object-cover" /> : <Mandala className="pointer-events-none absolute -top-28 -right-24 size-[36rem] text-amber-300/20" />}
-        <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/35 to-black/10" />
-        <div className="relative px-6 pt-28 pb-7 text-white sm:px-10 sm:pt-40">
-          <Chip className="border-white/20 bg-white/15 text-white backdrop-blur">{humanize(t.sect)}</Chip>
-          <h1 className="mt-3 text-3xl leading-tight font-semibold sm:text-5xl">{t.name}</h1>
-          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/80">
-            {t.mulnayakBhagwan && <span>Mulnayak: {t.mulnayakBhagwan}</span>}
+      <PageHero cover={t.coverImageUrl} tall>
+        {!t.coverImageUrl && <TempleSilhouette className="pointer-events-none absolute right-[3%] bottom-0 hidden w-[36rem] text-amber-200/25 lg:block" />}
+        <Container className="relative pt-28 pb-28 sm:pb-32">
+          <FadeUp>
+            <Back to="/site">All temples</Back>
+          </FadeUp>
+          <FadeUp delay={0.05} className="mt-10 flex flex-wrap items-center gap-3">
+            <span className="rounded-full border border-amber-200/30 bg-white/10 px-3.5 py-1 text-[11px] font-semibold tracking-[0.22em] text-amber-100 uppercase backdrop-blur-md">{humanize(t.sect)}</span>
+            {t.mulnayakBhagwan && <Eyebrow light>Mulnayak · {t.mulnayakBhagwan}</Eyebrow>}
+          </FadeUp>
+          <TitleReveal text={t.name} className="mt-5 max-w-4xl text-[2.5rem] leading-[1.04] font-semibold sm:text-6xl lg:text-7xl" />
+          <FadeUp delay={0.45}>
+            <Ornament light className="mt-6" />
             {(t.city || t.state) && (
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="size-4" /> {[t.city, t.state].filter(Boolean).join(', ')}
-              </span>
+              <p className="mt-5 inline-flex items-center gap-2 text-base text-white/75">
+                <MapPin className="size-4 text-amber-200" /> {[t.city, t.state].filter(Boolean).join(', ')}
+              </p>
             )}
-          </p>
-        </div>
-      </section>
-
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'overview', label: 'Overview' },
-            { value: 'campaigns', label: 'Campaigns' },
-            { value: 'events', label: 'Events' },
-            { value: 'halls', label: 'Halls' },
-          ]}
-        />
-        {visitor && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" icon={Heart} loading={busy === 'follow'} onClick={act('follow', () => api('POST', `/me/temples/${t.id}/follow`), 'You now follow this temple')}>
-              Follow
-            </Button>
-            {t.allowPersonalCampaigns && (
-              <Button icon={Megaphone} onClick={startCampaign}>
-                Start a campaign
-              </Button>
-            )}
-            <Button icon={HandHeart} loading={busy === 'volunteer'} onClick={act('volunteer', () => api('POST', `/me/volunteer/temples/${t.id}`), 'Volunteer application sent to the temple')}>
-              Volunteer here
-            </Button>
-          </div>
-        )}
-      </div>
-      {!visitor && <div className="mt-4"><SignInHint text="to follow this temple, pledge under your name, request a hall or volunteer." /></div>}
-
-      <div className="mt-8 space-y-10">
-        {tab === 'overview' && (
-          <>
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-              <Card title="About">
-                <p className="leading-relaxed whitespace-pre-line text-fg">{t.description || 'No description yet.'}</p>
-                <ul className="mt-5 space-y-2.5 text-sm text-fg-muted">
-                  {place && <li className="flex items-start gap-2.5"><MapPin className="mt-0.5 size-4 shrink-0 text-fg-faint" /> {place}</li>}
-                  {t.phone && <li className="flex items-center gap-2.5"><Phone className="size-4 shrink-0 text-fg-faint" /> <a href={safeUrl(`tel:${t.phone}`)} className="hover:text-primary">{t.phone}</a></li>}
-                  {t.email && <li className="flex items-center gap-2.5"><Mail className="size-4 shrink-0 text-fg-faint" /> <a href={safeUrl(`mailto:${t.email}`)} className="hover:text-primary">{t.email}</a></li>}
-                  {t.trustName && <li className="text-fg-faint">Managed by {t.trustName}</li>}
-                </ul>
-                {safeUrl(t.mapUrl) && (
-                  <a href={safeUrl(t.mapUrl)} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-                    Open in maps <ExternalLink className="size-3.5" />
-                  </a>
+            {visitor ? (
+              <div className="mt-8 flex flex-wrap gap-3">
+                <SiteButton icon={Heart} loading={busy === 'follow'} onClick={act('follow', () => api('POST', `/me/temples/${t.id}/follow`), 'You now follow this temple')}>
+                  Follow
+                </SiteButton>
+                {t.allowPersonalCampaigns && (
+                  <SiteButton kind="glass" icon={Megaphone} onClick={startCampaign}>
+                    Start a campaign
+                  </SiteButton>
                 )}
-              </Card>
-              <Card title="Darshan timings">
-                {(t.darshanTimings || []).length ? (
-                  <ul className="divide-y divide-line">
-                    {t.darshanTimings.map((d: any, i: number) => (
-                      <li key={i} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                        <span className="flex items-center gap-2.5 font-medium text-fg"><Clock className="size-4 text-primary" /> {d.label}</span>
-                        <span className="tabular text-sm text-fg-muted">{d.from} – {d.to}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="py-4 text-sm text-fg-muted">Timings are not published yet.</p>
-                )}
-              </Card>
-            </div>
-
-            {t.liveCampaigns.length > 0 && (
-              <Section title="Live campaigns" action={<Button variant="link" onClick={() => setTab('campaigns')}>See all campaigns</Button>}>
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {t.liveCampaigns.map((c: any) => <CampaignCard key={c.id} campaign={c} templeSlug={templeSlug} />)}
-                </div>
-              </Section>
+                <SiteButton kind="glass" icon={HandHeart} loading={busy === 'volunteer'} onClick={act('volunteer', () => api('POST', `/me/volunteer/temples/${t.id}`), 'Volunteer application sent to the temple')}>
+                  Volunteer here
+                </SiteButton>
+              </div>
+            ) : (
+              <div className="mt-8 max-w-xl">
+                <SignInHint onDark text="to follow this temple, pledge under your name, request a hall or volunteer." />
+              </div>
             )}
+          </FadeUp>
+        </Container>
+      </PageHero>
 
-            {t.upcomingEvents.length > 0 && (
-              <Section title="Upcoming events" action={<Button variant="link" onClick={() => setTab('events')}>See all events</Button>}>
-                <div className="grid gap-3.5">
-                  {t.upcomingEvents.map((e: any) => <EventCard key={e.id} event={e} templeSlug={templeSlug} />)}
-                </div>
-              </Section>
-            )}
+      {/* quick facts, overlapping the hero */}
+      <Container className="relative z-10 -mt-16">
+        <Stagger className="grid gap-4 sm:grid-cols-3" step={0.1}>
+          <StaggerItem>
+            <Fact icon={Clock} label="Darshan">
+              {timings.length ? `${timings[0].from} – ${timings[timings.length - 1].to}` : 'Timings coming soon'}
+            </Fact>
+          </StaggerItem>
+          <StaggerItem>
+            <Fact icon={MapPin} label="Location">{[t.city, t.state].filter(Boolean).join(', ') || 'Not given'}</Fact>
+          </StaggerItem>
+          <StaggerItem>
+            <Fact icon={Phone} label="Contact">
+              {t.phone ? <a href={safeUrl(`tel:${t.phone}`)} className="hover:text-primary">{t.phone}</a> : t.email ? <a href={safeUrl(`mailto:${t.email}`)} className="hover:text-primary">{t.email}</a> : 'Visit the temple office'}
+            </Fact>
+          </StaggerItem>
+        </Stagger>
+      </Container>
 
-            {t.images.length > 0 && (
-              <Section title="Gallery">
-                <Gallery images={t.images} />
-              </Section>
-            )}
-          </>
-        )}
-        {tab === 'campaigns' && <TempleCampaigns base={base} templeSlug={templeSlug} />}
-        {tab === 'events' && <TempleEvents base={base} templeSlug={templeSlug} />}
-        {tab === 'halls' && <TempleHalls base={base} canRequest={!!visitor} />}
+      <div ref={tabsRef} className="mt-12">
+        <TabBar tab={tab} onChange={setTab} />
       </div>
+
+      <Container className="mt-12">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={tab}
+            initial={reduce ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: 0.45, ease: EASE }}
+            className="space-y-20"
+          >
+            {tab === 'overview' && (
+              <>
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+                  <Reveal>
+                    <Panel eyebrow="About the temple" title={t.name} className="h-full">
+                      <p className="text-[16px] leading-[1.85] whitespace-pre-line text-fg first-letter:float-left first-letter:mt-1 first-letter:mr-3 first-letter:font-display first-letter:text-6xl first-letter:leading-[0.8] first-letter:font-semibold first-letter:text-primary">
+                        {t.description || 'No description yet.'}
+                      </p>
+                      <ul className="mt-7 grid gap-3 border-t border-line pt-6 text-sm text-fg-muted sm:grid-cols-2">
+                        {place && <li className="flex items-start gap-2.5"><MapPin className="mt-0.5 size-4 shrink-0 text-gold" /> {place}</li>}
+                        {t.phone && <li className="flex items-center gap-2.5"><Phone className="size-4 shrink-0 text-gold" /> <a href={safeUrl(`tel:${t.phone}`)} className="hover:text-primary">{t.phone}</a></li>}
+                        {t.email && <li className="flex items-center gap-2.5"><Mail className="size-4 shrink-0 text-gold" /> <a href={safeUrl(`mailto:${t.email}`)} className="hover:text-primary">{t.email}</a></li>}
+                        {t.trustName && <li className="flex items-center gap-2.5 text-fg-faint">Managed by {t.trustName}</li>}
+                      </ul>
+                      {safeUrl(t.mapUrl) && (
+                        <a href={safeUrl(t.mapUrl)} target="_blank" rel="noopener noreferrer" className={siteButton('outline', 'mt-6')}>
+                          Open in maps <ExternalLink className="size-3.5" />
+                        </a>
+                      )}
+                    </Panel>
+                  </Reveal>
+                  <Reveal delay={0.1}>
+                    <section className="relative h-full overflow-hidden rounded-[1.75rem] p-6 text-white shadow-pop sm:p-8">
+                      <HeroBackdrop mandala={false} />
+                      <Mandala className="pointer-events-none absolute -right-24 -bottom-24 size-72 text-amber-200/10" />
+                      <div className="relative">
+                        <Eyebrow light>Daily</Eyebrow>
+                        <h3 className="mt-1.5 text-2xl font-semibold">Darshan timings</h3>
+                        <Ornament light className="mt-4" />
+                        {timings.length ? (
+                          <ul className="mt-6 space-y-1">
+                            {timings.map((d: any, i: number) => (
+                              <li key={i} className="flex items-center justify-between gap-4 rounded-xl px-3 py-3 transition hover:bg-white/5">
+                                <span className="flex items-center gap-3 font-medium">
+                                  <span className="grid size-8 place-items-center rounded-full bg-amber-300/15 text-amber-200"><Clock className="size-4" /></span>
+                                  {d.label}
+                                </span>
+                                <span className="tabular shrink-0 font-display text-base whitespace-nowrap text-amber-100 sm:text-lg">{d.from} – {d.to}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="mt-6 text-sm text-white/65">Timings are not published yet.</p>
+                        )}
+                      </div>
+                    </section>
+                  </Reveal>
+                </div>
+
+                {t.liveCampaigns.length > 0 && (
+                  <Section eyebrow="Support the temple" title="Live campaigns" action={<TextLink onClick={() => setTab('campaigns')}>See all campaigns</TextLink>}>
+                    <Stagger className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+                      {t.liveCampaigns.map((c: any) => (
+                        <StaggerItem key={c.id} className="h-full"><CampaignCard campaign={c} templeSlug={templeSlug} /></StaggerItem>
+                      ))}
+                    </Stagger>
+                  </Section>
+                )}
+
+                {t.upcomingEvents.length > 0 && (
+                  <Section eyebrow="Coming up" title="Upcoming events" action={<TextLink onClick={() => setTab('events')}>See all events</TextLink>}>
+                    <Stagger className="grid gap-4">
+                      {t.upcomingEvents.map((e: any) => (
+                        <StaggerItem key={e.id}><EventCard event={e} templeSlug={templeSlug} /></StaggerItem>
+                      ))}
+                    </Stagger>
+                  </Section>
+                )}
+
+                {t.images.length > 0 && (
+                  <Section eyebrow="Moments" title="Gallery">
+                    <Reveal>
+                      <Gallery images={t.images} />
+                    </Reveal>
+                  </Section>
+                )}
+              </>
+            )}
+            {tab === 'campaigns' && <TempleCampaigns base={base} templeSlug={templeSlug} />}
+            {tab === 'events' && <TempleEvents base={base} templeSlug={templeSlug} />}
+            {tab === 'halls' && <TempleHalls base={base} canRequest={!!visitor} />}
+          </motion.div>
+        </AnimatePresence>
+      </Container>
+    </div>
+  );
+}
+
+function Fact({ icon: Icon, label, children }: { icon: typeof Clock; label: string; children: ReactNode }) {
+  return (
+    <div className="flex h-full items-center gap-4 rounded-[1.5rem] border border-gold/20 bg-surface p-5 shadow-[0_24px_50px_-28px_rgba(31,26,22,0.55)]">
+      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-amber-400 to-primary text-white shadow-[0_10px_20px_-10px_rgba(194,80,10,0.8)]">
+        <Icon className="size-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[11px] font-semibold tracking-[0.22em] text-gold uppercase">{label}</span>
+        <span className="mt-0.5 block truncate font-medium text-fg">{children}</span>
+      </span>
+    </div>
+  );
+}
+
+const TextLink = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
+  <button type="button" onClick={onClick} className="group inline-flex items-center gap-2 text-sm font-semibold text-primary">
+    {children}
+    <span className="h-px w-6 bg-current transition-all duration-300 group-hover:w-10" />
+  </button>
+);
+
+/** Pill filter in the site's style (role="tab" so it reads as a set of choices). */
+function Pills<T extends string>({ value, onChange, options, id }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; id: string }) {
+  return (
+    <div className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 shadow-card" role="tablist">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="tab"
+          aria-selected={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn('relative rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition', value === o.value ? 'text-white' : 'text-fg-muted hover:text-fg')}
+        >
+          {value === o.value && <motion.span layoutId={`pill-${id}`} className="absolute inset-0 rounded-full bg-linear-to-r from-amber-500 to-primary" transition={{ type: 'spring', stiffness: 380, damping: 32 }} />}
+          <span className="relative">{o.label}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -218,7 +446,11 @@ function TempleCampaigns({ base, templeSlug }: { base: string; templeSlug: strin
   const [status, setStatus] = useState('');
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['site-campaigns', base, status], queryFn: () => api('GET', `${base}/campaigns`, { query: { status, pageSize: 100 } }) });
   return (
-    <Section title="Campaigns" action={<Segmented value={status} onChange={setStatus} options={[{ value: '', label: 'All' }, { value: 'LIVE', label: 'Live' }, { value: 'SCHEDULED', label: 'Coming up' }, { value: 'CLOSED', label: 'Closed' }]} />}>
+    <Section
+      eyebrow="Support the temple"
+      title="Campaigns"
+      action={<Pills id="campaigns" value={status} onChange={setStatus} options={[{ value: '', label: 'All' }, { value: 'LIVE', label: 'Live' }, { value: 'SCHEDULED', label: 'Coming up' }, { value: 'CLOSED', label: 'Closed' }]} />}
+    >
       {isLoading ? (
         <CardGridSkeleton />
       ) : error ? (
@@ -226,9 +458,11 @@ function TempleCampaigns({ base, templeSlug }: { base: string; templeSlug: strin
       ) : !data.items.length ? (
         <div className="card"><EmptyState icon={Megaphone} title="No campaigns here" /></div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {data.items.map((c: any) => <CampaignCard key={c.id} campaign={c} templeSlug={templeSlug} />)}
-        </div>
+        <Stagger key={status} className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+          {data.items.map((c: any) => (
+            <StaggerItem key={c.id} className="h-full"><CampaignCard campaign={c} templeSlug={templeSlug} /></StaggerItem>
+          ))}
+        </Stagger>
       )}
     </Section>
   );
@@ -238,7 +472,7 @@ function TempleEvents({ base, templeSlug }: { base: string; templeSlug: string }
   const [when, setWhen] = useState<'upcoming' | 'past'>('upcoming');
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['site-events', base, when], queryFn: () => api('GET', `${base}/events`, { query: { when, pageSize: 100 } }) });
   return (
-    <Section title="Events" action={<Segmented value={when} onChange={setWhen} options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past' }]} />}>
+    <Section eyebrow="Utsav & pravachan" title="Events" action={<Pills id="events" value={when} onChange={setWhen} options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'past', label: 'Past' }]} />}>
       {isLoading ? (
         <Loading />
       ) : error ? (
@@ -246,9 +480,11 @@ function TempleEvents({ base, templeSlug }: { base: string; templeSlug: string }
       ) : !data.items.length ? (
         <div className="card"><EmptyState icon={PartyPopper} title={when === 'upcoming' ? 'No upcoming events' : 'No past events'} /></div>
       ) : (
-        <div className="grid gap-3.5">
-          {data.items.map((e: any) => <EventCard key={e.id} event={e} templeSlug={templeSlug} />)}
-        </div>
+        <Stagger key={when} className="grid gap-4">
+          {data.items.map((e: any) => (
+            <StaggerItem key={e.id}><EventCard event={e} templeSlug={templeSlug} /></StaggerItem>
+          ))}
+        </Stagger>
       )}
     </Section>
   );
@@ -286,8 +522,8 @@ function TempleHalls({ base, canRequest }: { base: string; canRequest: boolean }
     });
 
   return (
-    <Section title="Halls">
-      {!canRequest && <div className="mb-4"><SignInHint text="to request a hall. Anyone can see which slots are free." /></div>}
+    <Section eyebrow="For your family’s occasion" title="Halls">
+      {!canRequest && <div className="mb-8"><SignInHint text="to request a hall. Anyone can see which slots are free." /></div>}
       {isLoading ? (
         <CardGridSkeleton count={2} />
       ) : error ? (
@@ -295,41 +531,52 @@ function TempleHalls({ base, canRequest }: { base: string; canRequest: boolean }
       ) : !data.items.length ? (
         <div className="card"><EmptyState icon={DoorOpen} title="No halls can be booked here" /></div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <Stagger className="grid gap-7 md:grid-cols-2">
           {data.items.map((hall: any) => (
-            <article key={hall.id} className="card flex flex-col overflow-hidden">
-              {hall.coverImageUrl && <img src={fileUrl(hall.coverImageUrl)} alt="" loading="lazy" className="aspect-[16/7] w-full object-cover" />}
-              <div className="flex flex-1 flex-col p-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-xl font-semibold text-fg">{hall.name}</h3>
-                  <Chip>{humanize(hall.type)}</Chip>
+            <StaggerItem key={hall.id} className="h-full">
+              <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-line bg-surface shadow-card transition duration-500 hover:-translate-y-1 hover:border-gold/50 hover:shadow-[0_30px_60px_-30px_rgba(124,45,18,0.45)]">
+                <div className="relative overflow-hidden">
+                  {hall.coverImageUrl ? (
+                    <img src={fileUrl(hall.coverImageUrl)} alt="" loading="lazy" className="aspect-[16/8] w-full object-cover transition duration-[1.2s] group-hover:scale-[1.05]" />
+                  ) : (
+                    <div className="relative aspect-[16/8] overflow-hidden bg-[radial-gradient(120%_120%_at_70%_10%,#b45309_0%,#7c2d12_45%,#3b130c_100%)]" aria-hidden>
+                      <Mandala className="absolute -top-1/2 -right-1/4 size-[120%] text-amber-200/15 transition duration-[2s] group-hover:rotate-45" />
+                      <DoorOpen className="absolute top-1/2 left-1/2 size-14 -translate-1/2 text-amber-200/50" strokeWidth={1} />
+                    </div>
+                  )}
+                  <span className="absolute top-4 left-4 rounded-full border border-white/25 bg-black/35 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-white uppercase backdrop-blur-md">{humanize(hall.type)}</span>
                 </div>
-                {hall.description && <p className="mt-2 text-sm leading-relaxed text-fg-muted">{hall.description}</p>}
-                <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-fg-muted">
-                  {hall.capacity && <li className="inline-flex items-center gap-1.5"><Users className="size-4 text-fg-faint" /> Up to {hall.capacity} people</li>}
-                  {hall.suggestedDonation && <li>Suggested donation {money(hall.suggestedDonation)}</li>}
-                </ul>
-                {hall.amenities?.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {hall.amenities.map((a: string) => <Chip key={a}>{a}</Chip>)}
+                <div className="flex flex-1 flex-col p-6 sm:p-7">
+                  <h3 className="text-2xl font-semibold text-fg">{hall.name}</h3>
+                  {hall.description && <p className="mt-2 leading-relaxed text-fg-muted">{hall.description}</p>}
+                  <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-fg-muted">
+                    {hall.capacity && <li className="inline-flex items-center gap-1.5"><Users className="size-4 text-gold" /> Up to {hall.capacity} people</li>}
+                    {hall.suggestedDonation && <li className="inline-flex items-center gap-1.5"><IndianRupee className="size-4 text-gold" /> Suggested donation {money(hall.suggestedDonation)}</li>}
+                  </ul>
+                  {hall.amenities?.length > 0 && (
+                    <div className="mt-4 flex flex-wrap gap-1.5">
+                      {hall.amenities.map((a: string) => (
+                        <span key={a} className="rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-medium text-fg-muted">{a}</span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {hall.slots.map((s: any) => (
+                      <span key={s.id} className="tabular rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-xs font-semibold text-gold">
+                        {s.name} · {s.startTime}–{s.endTime}
+                      </span>
+                    ))}
                   </div>
-                )}
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {hall.slots.map((s: any) => (
-                    <span key={s.id} className="tabular rounded-md bg-primary-soft px-2 py-1 text-xs font-medium text-primary">
-                      {s.name} · {s.startTime}–{s.endTime}
-                    </span>
-                  ))}
+                  <div className="mt-auto pt-7">
+                    <SiteButton icon={CalendarDays} onClick={() => request(hall)}>
+                      {canRequest ? 'See availability and request' : 'See availability'}
+                    </SiteButton>
+                  </div>
                 </div>
-                <div className="mt-auto pt-5">
-                  <Button variant="primary" icon={CalendarDays} onClick={() => request(hall)}>
-                    {canRequest ? 'See availability and request' : 'See availability'}
-                  </Button>
-                </div>
-              </div>
-            </article>
+              </article>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       )}
     </Section>
   );
@@ -381,40 +628,49 @@ function PledgeForm({ campaign: c, path }: { campaign: any; path: string }) {
     });
 
   return (
-    <Card title="Pledge your support">
-      <p className="text-sm text-fg-muted">No payment is taken now. You promise an amount, and the temple contacts you when online payment opens.</p>
-      {c.suggestedAmounts?.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {c.suggestedAmounts.map((a: number) => (
-            <button
-              key={a}
-              type="button"
-              onClick={() => form.set('amount', String(a))}
-              className={`tabular rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${Number(form.raw.amount) === Number(a) ? 'border-primary bg-primary text-primary-fg' : 'border-line bg-surface text-fg hover:border-primary hover:text-primary'}`}
-            >
-              {money(a)}
-            </button>
-          ))}
-        </div>
-      )}
-      <form
-        className="mt-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          pledge();
-        }}
-      >
-        <FormFields form={form} />
-        <Button type="submit" variant="primary" size="lg" className="mt-5 w-full" icon={Heart} loading={busy}>
-          Pledge support
-        </Button>
-      </form>
-      {visitor && (
-        <Button className="mt-2.5 w-full" icon={HandHeart} onClick={helpOut}>
-          Volunteer for this campaign
-        </Button>
-      )}
-    </Card>
+    <section className="relative overflow-hidden rounded-[1.75rem] border border-gold/40 bg-surface p-6 shadow-[0_40px_80px_-40px_rgba(124,45,18,0.5)] sm:p-7">
+      <span className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-amber-400 via-amber-500 to-primary" aria-hidden />
+      <Mandala className="pointer-events-none absolute -top-24 -right-24 size-56 text-gold/10" />
+      <div className="relative">
+        <Eyebrow>Your offering</Eyebrow>
+        <h3 className="mt-1.5 text-2xl font-semibold text-fg">Pledge your support</h3>
+        <p className="mt-2 text-sm leading-relaxed text-fg-muted">No payment is taken now. You promise an amount, and the temple contacts you when online payment opens.</p>
+        {c.suggestedAmounts?.length > 0 && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            {c.suggestedAmounts.map((a: number) => {
+              const on = Number(form.raw.amount) === Number(a);
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => form.set('amount', String(a))}
+                  className={cn('tabular rounded-full border px-4 py-2 text-sm font-semibold transition duration-300', on ? 'border-transparent bg-linear-to-r from-amber-500 to-primary text-white shadow-[0_8px_20px_-8px_rgba(194,80,10,0.7)]' : 'border-gold/35 bg-surface text-fg hover:-translate-y-0.5 hover:border-gold hover:text-primary')}
+                >
+                  {money(a)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <form
+          className="mt-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            pledge();
+          }}
+        >
+          <FormFields form={form} />
+          <SiteButton type="submit" icon={Heart} loading={busy} className="mt-6 h-12 w-full text-[15px]">
+            Pledge support
+          </SiteButton>
+        </form>
+        {visitor && (
+          <SiteButton kind="outline" icon={HandHeart} onClick={helpOut} className="mt-3 w-full">
+            Volunteer for this campaign
+          </SiteButton>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -422,102 +678,134 @@ export function SiteCampaign() {
   const { templeSlug = '', campaignSlug = '' } = useParams();
   const path = `${useSiteBase()}/temples/${seg(templeSlug)}/campaigns/${seg(campaignSlug)}`;
   const { data: c, isLoading, error, refetch } = useQuery({ queryKey: ['site-campaign', path], queryFn: () => api('GET', path) });
-  if (isLoading) return <Loading />;
-  if (error) return <div className="card"><ErrorState error={error} onRetry={() => refetch()} /></div>;
+  if (isLoading) return <PageLoading />;
+  if (error) return <PageError error={error} onRetry={() => refetch()} />;
+  const live = c.status === 'LIVE';
 
   return (
     <div>
-      <Back to={`/site/${templeSlug}`}>{c.temple.name}</Back>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-6">
-          <article className="card overflow-hidden">
-            {c.coverImageUrl && <img src={fileUrl(c.coverImageUrl)} alt="" className="aspect-[16/8] w-full object-cover" />}
-            <div className="p-6 sm:p-8">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <StatusBadge value={c.status} />
-                <Chip>{humanize(c.occasion)}</Chip>
-                {c.category && <Chip>{c.category}</Chip>}
-              </div>
-              <h1 className="mt-3 text-3xl leading-tight font-semibold text-fg sm:text-4xl">{c.title}</h1>
-              {c.startedBy && <p className="mt-1.5 text-sm text-fg-muted">{c.startedBy}</p>}
+      <PageHero cover={c.coverImageUrl}>
+        <Container className="pt-28 pb-24">
+          <FadeUp>
+            <Back to={`/site/${templeSlug}`}>{c.temple.name}</Back>
+          </FadeUp>
+          <FadeUp delay={0.05} className="mt-10 flex flex-wrap items-center gap-2">
+            <span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold tracking-[0.18em] uppercase backdrop-blur-md', live ? 'bg-emerald-500/90 text-white' : 'border border-white/25 bg-white/10 text-white')}>
+              {live && <span className="size-1.5 animate-pulse rounded-full bg-white" />}
+              {humanize(c.status)}
+            </span>
+            <span className="rounded-full border border-amber-200/30 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-amber-100 uppercase backdrop-blur-md">{humanize(c.occasion)}</span>
+            {c.category && <span className="rounded-full border border-white/20 bg-white/5 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] text-white/85 uppercase backdrop-blur-md">{c.category}</span>}
+          </FadeUp>
+          <TitleReveal text={c.title} className="mt-5 max-w-4xl text-4xl leading-[1.06] font-semibold sm:text-5xl lg:text-6xl" />
+          {c.startedBy && (
+            <FadeUp delay={0.4}>
+              <p className="mt-4 text-white/70">{c.startedBy}</p>
+            </FadeUp>
+          )}
+        </Container>
+      </PageHero>
 
-              <div className="mt-6 rounded-2xl bg-surface-2/70 p-5">
-                <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-                  <p>
-                    <span className="font-sans text-4xl font-semibold text-fg">{money(c.pledgedAmount)}</span>
-                    <span className="ml-2 text-sm text-fg-muted">pledged{c.goalAmount ? ` of ${money(c.goalAmount)}` : ''}</span>
-                  </p>
-                  <p className="text-sm text-fg-muted">
-                    <span className="font-semibold text-fg">{c.pledgeCount}</span> pledge{c.pledgeCount === 1 ? '' : 's'}
-                    {c.daysLeft !== null && (
-                      <>
-                        {' · '}
-                        <span className="font-semibold text-fg">{c.daysLeft}</span> day{c.daysLeft === 1 ? '' : 's'} left
-                      </>
-                    )}
-                  </p>
+      <Container className="relative z-10 -mt-14">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-8">
+            <Reveal>
+              <section className="relative overflow-hidden rounded-[1.75rem] border border-line bg-surface p-6 shadow-[0_30px_60px_-35px_rgba(31,26,22,0.45)] sm:p-8">
+                <span className="absolute inset-x-8 top-0 h-px bg-linear-to-r from-transparent via-gold/60 to-transparent" aria-hidden />
+                <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+                  <div>
+                    <Eyebrow>Pledged so far</Eyebrow>
+                    <p className="mt-2 font-display text-5xl font-semibold text-fg tabular sm:text-6xl">
+                      <CountUp value={Number(c.pledgedAmount) || 0} format={(n) => money(Math.round(n))} />
+                    </p>
+                    {c.goalAmount && <p className="mt-1.5 text-sm text-fg-muted">of a {money(c.goalAmount)} goal</p>}
+                  </div>
+                  <div className="flex gap-8">
+                    <Stat label="Pledges" value={c.pledgeCount} />
+                    {c.daysLeft !== null && <Stat label={c.daysLeft === 1 ? 'Day left' : 'Days left'} value={c.daysLeft} />}
+                  </div>
                 </div>
                 {c.progressPercent !== null && (
                   <>
-                    <Progress className="mt-4 h-2.5" value={c.progressPercent} />
-                    <p className="mt-2 text-xs text-fg-faint">{c.progressPercent}% of the goal</p>
+                    <GoldProgress className="mt-7 h-2.5" value={c.progressPercent} />
+                    <p className="mt-2.5 text-xs font-medium text-fg-faint">{c.progressPercent}% of the goal</p>
                   </>
                 )}
-              </div>
+              </section>
+            </Reveal>
 
-              <p className="mt-6 text-[15px] leading-relaxed whitespace-pre-line text-fg">{c.story}</p>
-              {c.images.length > 0 && (
-                <div className="mt-6">
-                  <Gallery images={c.images} />
+            <Reveal>
+              <Panel eyebrow="The story" title="Why this matters">
+                <p className="text-[16px] leading-[1.85] whitespace-pre-line text-fg first-letter:float-left first-letter:mt-1 first-letter:mr-3 first-letter:font-display first-letter:text-6xl first-letter:leading-[0.8] first-letter:font-semibold first-letter:text-primary">{c.story}</p>
+                {c.images.length > 0 && (
+                  <div className="mt-8">
+                    <Gallery images={c.images} />
+                  </div>
+                )}
+              </Panel>
+            </Reveal>
+
+            <Reveal>
+              <Panel eyebrow="Spread the word" title="Share this campaign">
+                <div className="flex items-center gap-2 rounded-full border border-line bg-surface-2 py-1.5 pr-1.5 pl-5">
+                  <code className="min-w-0 flex-1 truncate font-mono text-xs text-fg-muted">{c.share.url}</code>
+                  <CopyButton text={c.share.url} label="Copy link" />
                 </div>
-              )}
-            </div>
-          </article>
+                <a href={safeUrl(c.share.whatsappUrl)} target="_blank" rel="noopener noreferrer" className={cn(siteButton('outline', 'mt-4'), 'text-success hover:text-success')}>
+                  <MessageCircle className="size-4" /> Share on WhatsApp
+                </a>
+              </Panel>
+            </Reveal>
+          </div>
 
-          <Card title="Share this campaign">
-            <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2">
-              <code className="min-w-0 flex-1 truncate font-mono text-xs text-fg-muted">{c.share.url}</code>
-              <CopyButton text={c.share.url} label="Copy link" />
-            </div>
-            <a href={safeUrl(c.share.whatsappUrl)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-success hover:underline">
-              <MessageCircle className="size-4" /> Share on WhatsApp
-            </a>
-          </Card>
-        </div>
-
-        <div className="min-w-0 space-y-6 lg:sticky lg:top-24 lg:self-start">
-          {c.status === 'LIVE' ? (
-            <PledgeForm campaign={c} path={path} />
-          ) : (
-            <Card title="Pledges">
-              <p className="py-2 text-sm text-fg-muted">This campaign is {humanize(c.status).toLowerCase()} and is not accepting pledges now.</p>
-            </Card>
-          )}
-          {c.showDonorWall && (
-            <Card title={`Donor wall · ${c.donorWall.length}`}>
-              {c.donorWall.length ? (
-                <ul className="divide-y divide-line">
-                  {c.donorWall.map((d: any, i: number) => (
-                    <li key={i} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                      <span className="min-w-0">
-                        <span className="block font-medium text-fg">{d.name}</span>
-                        {d.message && <span className="block text-sm text-fg-muted">“{d.message}”</span>}
-                        <span className="block text-xs text-fg-faint">{d.when}</span>
-                      </span>
-                      <span className="tabular shrink-0 font-semibold text-fg">{money(d.amount)}</span>
-                    </li>
-                  ))}
-                </ul>
+          <div className="min-w-0 space-y-8 lg:sticky lg:top-24 lg:self-start">
+            <Reveal delay={0.1}>
+              {live ? (
+                <PledgeForm campaign={c} path={path} />
               ) : (
-                <p className="py-2 text-sm text-fg-muted">Be the first to pledge.</p>
+                <Panel eyebrow="Pledges" title="Not accepting pledges">
+                  <p className="text-sm text-fg-muted">This campaign is {humanize(c.status).toLowerCase()} and is not accepting pledges now.</p>
+                </Panel>
               )}
-            </Card>
-          )}
+            </Reveal>
+            {c.showDonorWall && (
+              <Reveal delay={0.15}>
+                <Panel eyebrow="With gratitude" title={`Donor wall · ${c.donorWall.length}`}>
+                  {c.donorWall.length ? (
+                    <ul className="divide-y divide-line">
+                      {c.donorWall.map((d: any, i: number) => (
+                        <li key={i} className="flex items-start justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+                          <span className="flex min-w-0 items-start gap-3">
+                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-br from-amber-300 to-primary font-display text-sm font-semibold text-white">{(d.name || '?').charAt(0)}</span>
+                            <span className="min-w-0">
+                              <span className="block font-medium text-fg">{d.name}</span>
+                              {d.message && <span className="block text-sm text-fg-muted italic">“{d.message}”</span>}
+                              <span className="block text-xs text-fg-faint">{d.when}</span>
+                            </span>
+                          </span>
+                          <span className="tabular shrink-0 font-display font-semibold text-fg">{money(d.amount)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-fg-muted">Be the first to pledge.</p>
+                  )}
+                </Panel>
+              </Reveal>
+            )}
+          </div>
         </div>
-      </div>
+      </Container>
     </div>
   );
 }
+
+const Stat = ({ label, value }: { label: string; value: number }) => (
+  <div className="text-right">
+    <p className="font-display text-3xl font-semibold text-fg tabular"><CountUp value={Number(value) || 0} /></p>
+    <p className="text-[11px] font-semibold tracking-[0.2em] text-gold uppercase">{label}</p>
+  </div>
+);
 
 // ---- event -------------------------------------------------------------------------------------
 export function SiteEvent() {
@@ -525,11 +813,12 @@ export function SiteEvent() {
   const path = `${useSiteBase()}/temples/${seg(templeSlug)}/events/${seg(eventSlug)}`;
   const visitor = useVisitor();
   const { data: e, isLoading, error, refetch } = useQuery({ queryKey: ['site-event', path], queryFn: () => api('GET', path) });
-  if (isLoading) return <Loading />;
-  if (error) return <div className="card"><ErrorState error={error} onRetry={() => refetch()} /></div>;
+  if (isLoading) return <PageLoading />;
+  if (error) return <PageError error={error} onRetry={() => refetch()} />;
 
   const ended = new Date(e.endsAt ?? e.startsAt) < new Date();
   const full = e.spotsLeft === 0;
+  const d = new Date(e.startsAt);
   const register = () =>
     openForm({
       title: `Register: ${e.title}`,
@@ -550,36 +839,79 @@ export function SiteEvent() {
 
   return (
     <div>
-      <Back to={`/site/${templeSlug}`}>Back to the temple</Back>
-      <article className="card mx-auto max-w-3xl overflow-hidden">
-        {e.coverImageUrl && <img src={fileUrl(e.coverImageUrl)} alt="" className="aspect-[16/7] w-full object-cover" />}
-        <div className="p-6 sm:p-8">
-          <Chip>{humanize(e.type)}</Chip>
-          <h1 className="mt-3 text-3xl leading-tight font-semibold text-fg sm:text-4xl">{e.title}</h1>
-          <ul className="mt-4 space-y-2 text-sm text-fg-muted">
-            <li className="flex items-center gap-2.5">
-              <CalendarDays className="size-4 text-primary" /> {dateTime(e.startsAt)}
-              {e.endsAt ? ` – ${dateTime(e.endsAt)}` : ''}
-            </li>
-            {e.venue && <li className="flex items-center gap-2.5"><MapPin className="size-4 text-primary" /> {e.venue}</li>}
-            {e.spotsLeft !== null && <li className="flex items-center gap-2.5"><Users className="size-4 text-primary" /> {e.spotsLeft} place{e.spotsLeft === 1 ? '' : 's'} left</li>}
-          </ul>
-          {e.description && <p className="mt-6 text-[15px] leading-relaxed whitespace-pre-line text-fg">{e.description}</p>}
-          <div className="mt-7 border-t border-line pt-6">
-            {!e.registrationEnabled ? (
-              <p className="text-sm text-fg-muted">No registration is needed for this event.</p>
-            ) : ended ? (
-              <p className="text-sm text-fg-muted">This event is over.</p>
-            ) : full ? (
-              <p className="text-sm font-medium text-danger">This event is full.</p>
-            ) : (
-              <Button variant="primary" size="lg" icon={Send} onClick={register}>
-                Register for this event
-              </Button>
-            )}
+      <PageHero cover={e.coverImageUrl}>
+        <Container className="pt-28 pb-24">
+          <FadeUp>
+            <Back to={`/site/${templeSlug}`}>Back to the temple</Back>
+          </FadeUp>
+          <div className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-end">
+            <FadeUp delay={0.05}>
+              <span className="relative grid size-24 shrink-0 place-items-center overflow-hidden rounded-3xl border border-amber-200/30 bg-white/10 text-center leading-none backdrop-blur-md">
+                <Mandala className="absolute inset-0 size-full text-amber-200/15" />
+                <span className="relative">
+                  <span className="block text-xs font-semibold tracking-[0.22em] text-amber-200 uppercase">{d.toLocaleString('en-IN', { month: 'short' })}</span>
+                  <span className="mt-1.5 block font-display text-4xl font-semibold">{d.getDate()}</span>
+                </span>
+              </span>
+            </FadeUp>
+            <div className="min-w-0">
+              <FadeUp delay={0.1}>
+                <Eyebrow light>{humanize(e.type)}</Eyebrow>
+              </FadeUp>
+              <TitleReveal text={e.title} className="mt-3 max-w-4xl text-4xl leading-[1.06] font-semibold sm:text-5xl lg:text-6xl" />
+            </div>
           </div>
-        </div>
-      </article>
+        </Container>
+      </PageHero>
+
+      <Container className="relative z-10 -mt-14">
+        <Reveal className="mx-auto max-w-3xl">
+          <section className="relative overflow-hidden rounded-[1.75rem] border border-line bg-surface p-6 shadow-[0_30px_60px_-35px_rgba(31,26,22,0.45)] sm:p-9">
+            <span className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-amber-400 via-amber-500 to-primary" aria-hidden />
+            <ul className="grid gap-4 sm:grid-cols-2">
+              <EventFact icon={CalendarDays} label="When">
+                {dateTime(e.startsAt)}
+                {e.endsAt ? ` – ${dateTime(e.endsAt)}` : ''}
+              </EventFact>
+              {e.venue && <EventFact icon={MapPin} label="Where">{e.venue}</EventFact>}
+              {e.spotsLeft !== null && <EventFact icon={Users} label="Places">{e.spotsLeft} place{e.spotsLeft === 1 ? '' : 's'} left</EventFact>}
+            </ul>
+            {e.description && (
+              <>
+                <Ornament className="mt-8" />
+                <p className="mt-6 text-[16px] leading-[1.85] whitespace-pre-line text-fg">{e.description}</p>
+              </>
+            )}
+            <div className="mt-8 border-t border-line pt-7">
+              {!e.registrationEnabled ? (
+                <p className="text-sm text-fg-muted">No registration is needed for this event. All are welcome.</p>
+              ) : ended ? (
+                <p className="text-sm text-fg-muted">This event is over.</p>
+              ) : full ? (
+                <p className="text-sm font-medium text-danger">This event is full.</p>
+              ) : (
+                <SiteButton icon={Send} onClick={register} className="h-12 px-7 text-[15px]">
+                  Register for this event
+                </SiteButton>
+              )}
+            </div>
+          </section>
+        </Reveal>
+      </Container>
     </div>
+  );
+}
+
+function EventFact({ icon: Icon, label, children }: { icon: typeof Clock; label: string; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-3.5">
+      <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">
+        <Icon className="size-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[11px] font-semibold tracking-[0.22em] text-gold uppercase">{label}</span>
+        <span className="mt-0.5 block font-medium text-fg">{children}</span>
+      </span>
+    </li>
   );
 }

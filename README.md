@@ -76,7 +76,6 @@ Handy while testing:
 - **Each browser tab has its own sign-in** unless you tick "Keep me signed in". Be the Super Admin in
   one tab and a Pujari in another; change the Pujari's permissions (Designations → Permissions) and
   the Pujari's menu follows within a few seconds of their next click.
-- Phone sign-ins fill in the one-time code automatically while the backend has `OTP_DEV_MODE=true`.
 - Campaign share links made by the backend (`/<org>/temples/<temple>/campaigns/<campaign>`) open the
   campaign page here.
 

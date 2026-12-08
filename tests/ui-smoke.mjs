@@ -14,16 +14,14 @@ const OUT = new URL('./output/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 const shot = (page, name, opts = {}) => page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, OUT)), ...opts });
 
+// The backend's seed accounts (local development data only; the seed is refused in production).
 const ROLES = [
-  { key: 'owner', label: 'Platform owner', mode: 'Email' },
-  { key: 'superadmin', label: 'Super Admin', mode: 'Email' },
-  { key: 'templeadmin', label: 'Temple Admin', mode: 'Email' },
-  { key: 'munim', label: 'Munim Saab', mode: 'Email' },
-  { key: 'bhandari', label: 'Bhandari', mode: 'Email' },
-  { key: 'kosh', label: 'Koshadhyaksh', mode: 'Email' },
-  { key: 'mukhyapujari', label: 'Mukhya Pujari', mode: 'Phone code' },
-  { key: 'pujari', label: 'Pujari', mode: 'Phone code' },
-  { key: 'devotee', label: 'Devotee Rahul', mode: 'Phone code' },
+  { key: 'owner', label: 'Platform owner', email: 'owner@platform.local', password: 'Owner@12345' },
+  { key: 'superadmin', label: 'Super Admin', email: 'superadmin@demojaintrust.org', password: 'SuperAdmin@123' },
+  { key: 'templeadmin', label: 'Temple Admin', email: 'admin.parshwanath@demojaintrust.org', password: 'TempleAdmin@123' },
+  { key: 'munim', label: 'Munim Saab', email: 'munim@demojaintrust.org', password: 'Staff@1234' },
+  { key: 'bhandari', label: 'Bhandari', email: 'bhandari@demojaintrust.org', password: 'Staff@1234' },
+  { key: 'kosh', label: 'Koshadhyaksh', email: 'kosh@demojaintrust.org', password: 'Staff@1234' },
 ];
 const KEY_SHOTS = new Set(['home', 'org-dashboard', 'temple-dashboard', 'staff', 'campaigns', 'designations', 'monthly-sheet', 'attendance-setup', 'reports', 'temple-profile', 'inventory-items', 'my-volunteer']);
 
@@ -65,9 +63,12 @@ const settle = async (page) => {
 };
 
 async function signIn(page, role) {
-  await page.goto(`${SITE}/login`);
-  await page.getByRole('tab', { name: role.mode }).click();
-  await page.getByRole('button', { name: role.label, exact: true }).click();
+  // The platform owner signs in at the private address when the backend has PLATFORM_OWNER_LOGIN_KEY.
+  const ownerKey = process.env.OWNER_LOGIN_KEY;
+  await page.goto(role.key === 'owner' && ownerKey ? `${SITE}/access/${ownerKey}` : `${SITE}/login`);
+  await page.getByLabel('Email').fill(role.email);
+  await page.getByLabel('Password').fill(role.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20_000 });
   await settle(page);
 }

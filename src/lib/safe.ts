@@ -34,7 +34,8 @@ export function redact(value: unknown, isRequest = false, depth = 0): unknown {
   if (Array.isArray(value)) return value.map((item) => redact(item, isRequest, depth + 1));
   const out: Record<string, unknown> = {};
   for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
-    const secret = SECRET_KEY.test(key) || (isRequest && key === 'code');
+    // In a request, "key" is the platform owner's sign-in key.
+    const secret = SECRET_KEY.test(key) || (isRequest && (key === 'code' || key === 'key'));
     out[key] = secret && inner !== null && inner !== undefined && typeof inner !== 'object' ? '••••••' : redact(inner, isRequest, depth + 1);
   }
   return out;

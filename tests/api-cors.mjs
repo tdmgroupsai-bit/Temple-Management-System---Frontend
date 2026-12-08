@@ -79,7 +79,10 @@ console.log(`public website     ok (${temples.items.length} published temple${te
 
 // ---- platform owner ------------------------------------------------------------------------------
 {
-  const token = await login('owner@platform.local', 'Owner@12345');
+  // With PLATFORM_OWNER_LOGIN_KEY on the backend the owner signs in with that key (pass it as OWNER_LOGIN_KEY).
+  const token = process.env.OWNER_LOGIN_KEY
+    ? (await expectOk('POST', '/auth/owner/login', { body: { key: process.env.OWNER_LOGIN_KEY, email: 'owner@platform.local', password: 'Owner@12345' } })).accessToken
+    : await login('owner@platform.local', 'Owner@12345');
   await expectOk('GET', '/auth/me', { token });
   const orgs = await expectOk('GET', '/platform/organizations', { token });
   if (orgs.items[0]) await expectOk('GET', `/platform/organizations/${orgs.items[0].id}`, { token });

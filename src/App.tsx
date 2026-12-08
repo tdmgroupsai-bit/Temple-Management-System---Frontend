@@ -8,6 +8,9 @@ import { useSession } from '@/lib/session';
 
 // Each area loads when it is first opened: the login screen, the public website, the signed-in app.
 const Login = lazy(() => import('@/pages/Login').then((m) => ({ default: m.Login })));
+const ForgotPassword = lazy(() => import('@/pages/PasswordReset').then((m) => ({ default: m.ForgotPassword })));
+const OwnerLogin = lazy(() => import('@/pages/OwnerLogin').then((m) => ({ default: m.OwnerLogin })));
+const ResetPassword = lazy(() => import('@/pages/PasswordReset').then((m) => ({ default: m.ResetPassword })));
 const AppShell = lazy(() => import('@/layout/AppShell').then((m) => ({ default: m.AppShell })));
 const Home = lazy(() => import('@/pages/Home').then((m) => ({ default: m.Home })));
 const PageRoute = lazy(() => import('@/pages/PageRoute').then((m) => ({ default: m.PageRoute })));
@@ -57,6 +60,9 @@ export function App() {
     <Suspense fallback={<Splash />}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/access/:key" element={<OwnerLogin notFound={<NotFound />} />} />
         <Route path="/site" element={<SiteLayout />}>
           <Route index element={<SiteHome />} />
           <Route path=":templeSlug" element={<SiteTemple />} />
