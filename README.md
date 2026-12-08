@@ -8,8 +8,6 @@ through CORS.
 React Router, Zustand (session), Radix UI (dialogs, menus, tooltips), cmdk (Ctrl+K search), Motion
 (animation), Sonner (toasts), Lucide icons. Light and dark themes.
 
-The first version of this folder (a plain HTML/JS test console) is kept in `legacy-console/`.
-
 ## Run it
 
 1. Start the backend (in `Temple_Management_System`):
@@ -112,9 +110,8 @@ What the app does to protect its users:
 - **Files opened from the server**: only images and PDFs are shown in a tab; any other type is
   saved to disk.
 - **The "Server calls" log** blanks out passwords, tokens and one-time codes.
-- **Demo account buttons and the "change server" control exist only in `npm run dev`.** A normal
-  `npm run build` contains neither the buttons nor the demo passwords. (`VITE_DEMO_ACCOUNTS=true`
-  at build time brings the buttons back, for a demo site.)
+- **No demo accounts on the login page.** The sign-in screen shows no demo logins or passwords,
+  in development or production. The "change server" control exists only in `npm run dev`.
 - Slugs taken from the address bar are encoded before they become part of an API address.
 
 The sign-in tokens are kept in the browser's session storage (local storage with "Keep me signed
@@ -149,7 +146,6 @@ src/
   components/             buttons, badges, dialogs, value formatting, small charts
   lib/                    HTTP client (token, refresh, errors, log), session, formatting, theme
 tests/                    api-cors, api-coverage, ui-smoke
-legacy-console/           the earlier plain-JS test console
 ```
 
 To add a feature, add one entry to `PAGES` in `src/config/pages.tsx`:

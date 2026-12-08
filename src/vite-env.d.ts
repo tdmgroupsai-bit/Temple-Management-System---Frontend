@@ -3,7 +3,6 @@
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
   readonly VITE_ORG_SLUG?: string;
-  readonly VITE_DEMO_ACCOUNTS?: string;
 }
 
 interface ImportMeta {

@@ -13,24 +13,6 @@ import { cn } from '@/lib/cn';
 import { currentOrgSlug, rememberOrgSlug, useSession } from '@/lib/session';
 import { ThemeToggle } from '@/layout/Topbar';
 
-// The accounts created by the backend's seed (npm run prisma:seed), for trying each role quickly.
-// Shown only by the development server, or by a build made with VITE_DEMO_ACCOUNTS=true:
-// a normal production build contains neither the buttons nor these passwords.
-const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_DEMO_ACCOUNTS === 'true';
-const DEMO_PASSWORD: [label: string, email: string, password: string][] = !SHOW_DEMO ? [] : [
-  ['Platform owner', 'owner@platform.local', 'Owner@12345'],
-  ['Super Admin', 'superadmin@demojaintrust.org', 'SuperAdmin@123'],
-  ['Temple Admin', 'admin.parshwanath@demojaintrust.org', 'TempleAdmin@123'],
-  ['Munim Saab', 'munim@demojaintrust.org', 'Staff@1234'],
-  ['Bhandari', 'bhandari@demojaintrust.org', 'Staff@1234'],
-  ['Koshadhyaksh', 'kosh@demojaintrust.org', 'Staff@1234'],
-];
-const DEMO_PHONE: [label: string, phone: string][] = !SHOW_DEMO ? [] : [
-  ['Mukhya Pujari', '+919900000001'],
-  ['Pujari', '+919900000002'],
-  ['Devotee Rahul', '+919999900001'],
-];
-
 const POINTS = [
   { icon: ShieldCheck, title: 'Super Admin', text: 'The whole trust, every temple' },
   { icon: Landmark, title: 'Temple Admin', text: 'Everything at their temple' },
@@ -125,25 +107,6 @@ export function Login() {
       navigate(backTo, { replace: true });
     });
 
-  const demoPhone = async (to: string) => {
-    setPhone(to);
-    setBusy('code');
-    setError(null);
-    try {
-      rememberOrgSlug(orgSlug);
-      const res = await api('POST', '/auth/otp/request', { body: { orgSlug: orgSlug.trim(), phone: to }, auth: false });
-      if (!res.devCode) return setCodeNote('Code sent. Enter it below.');
-      setCode(res.devCode);
-      const tokens = await api('POST', '/auth/otp/verify', { body: { orgSlug: orgSlug.trim(), phone: to, code: res.devCode }, auth: false });
-      await signIn(tokens, remember);
-      navigate(backTo, { replace: true });
-    } catch (e) {
-      setError(e as Error);
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (mode === 'password') loginPassword();
@@ -226,7 +189,7 @@ export function Login() {
                     <input id="org" className="control h-11" value={orgSlug} onChange={(e) => setOrgSlug(e.target.value)} />
                   </FieldShell>
                   <FieldShell label="Phone" htmlFor="phone" hint="10 digits or +91…">
-                    <input id="phone" className="control h-11" type="tel" autoComplete="tel" placeholder="+919999900001" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                    <input id="phone" className="control h-11" type="tel" autoComplete="tel" placeholder="+91XXXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
                   </FieldShell>
                 </div>
                 <div className="grid grid-cols-[1fr_auto] items-end gap-3">
@@ -271,32 +234,6 @@ export function Login() {
               {mode === 'password' ? 'Sign in' : 'Verify and sign in'} <ArrowRight className="size-4" />
             </Button>
           </form>
-
-          {SHOW_DEMO && (
-          <div className="mt-8 rounded-2xl border border-dashed border-line-strong p-4">
-            <p className="text-xs font-semibold tracking-wide text-fg-muted uppercase">Demo accounts</p>
-            <p className="mt-1 text-xs text-fg-faint">From the backend’s seed data. One click signs in as that role.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {(mode === 'password' ? DEMO_PASSWORD : DEMO_PHONE).map((demo) => (
-                <button
-                  key={demo[0]}
-                  type="button"
-                  disabled={!!busy}
-                  onClick={() => {
-                    if (mode === 'password') {
-                      setEmail(demo[1]);
-                      setPassword((demo as (typeof DEMO_PASSWORD)[number])[2]);
-                      loginPassword(demo[1], (demo as (typeof DEMO_PASSWORD)[number])[2]);
-                    } else demoPhone(demo[1]);
-                  }}
-                  className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-fg transition hover:border-primary hover:text-primary disabled:opacity-50"
-                >
-                  {demo[0]}
-                </button>
-              ))}
-            </div>
-          </div>
-          )}
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <Link to="/site" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
